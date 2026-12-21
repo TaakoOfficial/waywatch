@@ -4,6 +4,8 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"net/http"
+	"net/url"
 	"path/filepath"
 	"reflect"
 	"testing"
@@ -259,5 +261,83 @@ func buildAt(t *testing.T, path string) {
 	defer db.Close()
 	if _, err := db.Exec(`CREATE TABLE x (id INTEGER)`); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestLocalLibraryItemsChangedSince(t *testing.T) {
+	schema := plexSchema + `
+ALTER TABLE metadata_items ADD COLUMN updated_at dt_datetime;
+UPDATE metadata_items SET updated_at = 1700000100 WHERE id = 20;
+UPDATE metadata_items SET updated_at = '2023-11-14 22:13:20' WHERE id = 22; -- 1700000000 (text form)
+`
+	p := localProvider(t, buildPlexDB(t, schema))
+	ctx := context.Background()
+	list := func(lib string, since int64) providers.LibraryItemsPage {
+		t.Helper()
+		var pg, all providers.LibraryItemsPage
+		cursor := ""
+		for i := 0; i < 5; i++ {
+			var err error
+			pg, err = p.LibraryItems(ctx, providers.LibraryItemsRequest{LibraryID: lib, Cursor: cursor, Limit: 1, ChangedSince: time.Unix(since, 0)})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if i == 0 {
+				all.Total = pg.Total
+			}
+			all.Items = append(all.Items, pg.Items...)
+			if pg.Next == "" {
+				break
+			}
+			cursor = pg.Next
+		}
+		return all
+	}
+	ids := func(pg providers.LibraryItemsPage) []string {
+		out := []string{}
+		for _, it := range pg.Items {
+			out = append(out, it.ID)
+		}
+		return out
+	}
+	// Movie 10 has no updated_at: always returned. Show 20 and episode 22 are
+	// compared at second precision, inclusively.
+	if got := list("1", 1900000000); !reflect.DeepEqual(ids(got), []string{"10"}) || *got.Total != 1 {
+		t.Fatalf("movies: %v", ids(got))
+	}
+	if got := list("2", 1700000100); !reflect.DeepEqual(ids(got), []string{"20"}) || *got.Total != 1 {
+		t.Fatalf("tv at 1700000100: %v", ids(got))
+	}
+	if got := list("2", 1700000000); !reflect.DeepEqual(ids(got), []string{"20", "22"}) {
+		t.Fatalf("tv at 1700000000: %v", ids(got))
+	}
+	if got := list("2", 1700000101); len(got.Items) != 0 {
+		t.Fatalf("tv after: %v", ids(got))
+	}
+}
+
+func TestLocalChangedSinceWithoutColumnUsesAPI(t *testing.T) {
+	f, srv := newFakePlex(t)
+	t.Cleanup(srv.Close)
+	f.routes["/library/sections/all"] = func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write(fixture(t, "sections.synthesized.json"))
+	}
+	var got url.Values
+	f.routes["/library/sections/1/all"] = func(w http.ResponseWriter, r *http.Request) {
+		got = r.URL.Query()
+		_, _ = w.Write(fixture(t, "library_movies.synthesized.json"))
+	}
+	pr, err := New(providers.Config{BaseURL: srv.URL, Credential: providers.Credential{APIKey: testToken}, HTTP: srv.Client(),
+		LocalDB: buildPlexDB(t, plexSchema)}) // no updated_at column
+	if err != nil {
+		t.Fatal(err)
+	}
+	p := pr.(*Provider)
+	t.Cleanup(func() { p.Close() })
+	if _, err := p.LibraryItems(context.Background(), providers.LibraryItemsRequest{LibraryID: "1", ChangedSince: time.Unix(1700000000, 0)}); err != nil {
+		t.Fatal(err)
+	}
+	if got.Get("updatedAt>>") != "1699999999" {
+		t.Fatalf("API fallback query: %v", got)
 	}
 }

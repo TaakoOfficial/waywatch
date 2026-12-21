@@ -432,3 +432,37 @@ Notes:
 - The users and devices reads have no API equivalent; without a usable
   database they report unsupported. Whether session user ids equal
   `accounts.id` is the open question of §6.
+
+## 10. Incremental listing (changed since)
+
+Adapter state: `SupportsChangedSince()` is **true** for the API and local paths.
+
+API: `GET /library/sections/{id}/all?type=<n>` with the extra parameter
+**`updatedAt>>`** set to
+`since.Unix()-1` (unix seconds). `updatedAt` starts at the item's creation and
+moves on every change, so one filter covers added and changed items. Subtracting
+one second makes a strict "is after" mean "at or after" in whole seconds (a
+server that treats it as inclusive only returns one second extra).
+
+Evidence (community and live probes; Plex publishes no reference for it):
+- Plex's date filter operators are `>>` (is after) and `<<` (is before); python-plexapi
+  documents them for `addedAt` and adds `updatedAt` as a date field ("available but not
+  exposed on the server") in
+  [`library.py`](https://github.com/pkkid/python-plexapi/blob/master/plexapi/library.py).
+- A read-only probe on PMS 1.43.4.10903 recorded `updatedAt>>`/`updatedAt<<` and
+  `addedAt>>` with int64 unix seconds, strict bounds
+  ([plex-api-spec PR 141](https://github.com/LukasParke/plex-api-spec/pull/141)).
+- A second live probe confirmed `updatedAt>=` plus a sort on `updatedAt`, same server
+  line ([plexapi PR 382](https://github.com/cplieger/plexapi/pull/382)).
+  The two accounts disagree on spelling (`>>` strict vs `>=` inclusive), which is
+  why the bound is lowered by one second and only the first spelling is sent.
+- Known gaps from those sources: a rename may not move `updatedAt`; deletions are not
+  visible. A periodic full pass is still required.
+
+Local (library.db): `metadata_items.updated_at`, read as unix seconds or
+`YYYY-MM-DD HH:MM:SS` text, compared at second precision, inclusive. A row with a
+null or unreadable `updated_at` is returned. A database without the column falls
+back to the API. Offset paging and the cursor are unchanged (`ORDER BY mi.id`).
+
+Not verified here: no run against a live server from this repository; whether the
+server accepts `>>` percent-encoded in the name (Go sends `updatedAt%3E%3E`).

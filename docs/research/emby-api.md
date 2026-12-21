@@ -894,3 +894,29 @@ shape, omitted nulls and partial policy bodies. Still not verified:
 - Activity-log playback entry types on 4.10 (no play was made in the run that read the log).
 - Any API to read Premiere status, and the exact meaning of `HardwareAccelerationRequiresPremiere` (it was `true` on a server without Premiere).
 - Whether the catalog build of Playback Reporting matches its GitHub `develop` source.
+
+## 18. Incremental listing (changed since)
+
+Adapter state: `SupportsChangedSince()` is **false**. The filter is implemented
+(`MinDateLastSaved`, ISO-8601 UTC, for example `2026-12-21T10:00:00.0000000Z`)
+but switched off by `embyChangedSince` in `internal/providers/emby/library_items.go`
+until the semantics are confirmed. There is no local item reader for Emby.
+
+Evidence:
+- `GET /Items` has `MinDateLastSaved` and `MinDateLastSavedForUser`, both
+  `string`/`date-time`, in the official OpenAPI document
+  ([`openapi_v3.json`](https://github.com/MediaBrowser/Emby.SDK/blob/master/Resources/OpenApi/openapi_v3.json))
+  and the [getItems reference](https://dev.emby.media/reference/RestAPI/ItemsService/getItems.html).
+- The description of both is "Optional. The minimum premiere date. Format = ISO",
+  a copy of the premiere date text, so the documents do not say what is compared.
+- Emby is closed source, so the comparison cannot be read. Community reports
+  ([thread](https://emby.media/community/index.php?/topic/100545-mindatelastsaved-is-ignored-in-my-calls/))
+  show a staff reply ("make sure it's in ISO UTC format") and a user seeing a
+  plausible filter by save date, but no statement of what is compared, and
+  reports that user data only changes are not matched.
+- No answer from a real server is recorded here (`docs/research/live-verification.md`).
+
+To enable: record a live check (change an item's metadata, list with
+`MinDateLastSaved` just before and just after, confirm the item appears only
+after) on 4.10 and set `embyChangedSince = true`. Until then incremental syncs
+get the full listing; nothing is silently missed.

@@ -209,6 +209,24 @@ func validateItems(ctx context.Context, db *sql.DB) error {
 	return localdb.RequireColumns(ctx, db, "taggings", "id", "metadata_item_id", "tag_id", "index")
 }
 
+// validateItemsSince is validateItems plus the column an incremental listing
+// filters on.
+func validateItemsSince(ctx context.Context, db *sql.DB) error {
+	if err := validateItems(ctx, db); err != nil {
+		return err
+	}
+	return localdb.RequireColumns(ctx, db, "metadata_items", "updated_at")
+}
+
+// updatedSinceClause keeps rows changed at or after the bound (unix seconds).
+// updated_at is unix seconds in current servers and "YYYY-MM-DD HH:MM:SS" text
+// in others; both are read. A row with no usable updated_at is kept: its change
+// time is unknown, so it must not be skipped.
+const updatedSinceClause = ` AND (mi.updated_at IS NULL OR ` + updatedSecs + ` IS NULL OR ` + updatedSecs + ` >= ?)`
+
+const updatedSecs = `(CASE WHEN typeof(mi.updated_at) IN ('integer', 'real') THEN CAST(mi.updated_at AS INTEGER)
+	ELSE CAST(strftime('%s', mi.updated_at) AS INTEGER) END)`
+
 func validateRecent(ctx context.Context, db *sql.DB) error {
 	if err := validateSections(ctx, db); err != nil {
 		return err
@@ -445,7 +463,11 @@ func (p *Provider) LibraryItems(ctx context.Context, req providers.LibraryItemsR
 	if req.LibraryID == "" {
 		return api()
 	}
-	return readLocal(p, ctx, "library items", validateItems, func(ctx context.Context, db *sql.DB) (providers.LibraryItemsPage, error) {
+	name, validate := "library items", validateItems
+	if !req.ChangedSince.IsZero() {
+		name, validate = "library items since", validateItemsSince
+	}
+	return readLocal(p, ctx, name, validate, func(ctx context.Context, db *sql.DB) (providers.LibraryItemsPage, error) {
 		return p.localLibraryItems(ctx, db, req)
 	}, api)
 }
@@ -463,6 +485,11 @@ func (p *Provider) localLibraryItems(ctx context.Context, db *sql.DB, req provid
 		limit = libItemsMaxPage
 	}
 	del := deletedFilter(ctx, db, "metadata_items", "mi")
+	var sinceArgs []any
+	if !req.ChangedSince.IsZero() {
+		del += updatedSinceClause
+		sinceArgs = []any{req.ChangedSince.Unix()}
+	}
 	first := req.Cursor == ""
 	var cur libCursor
 	if first {
@@ -491,7 +518,7 @@ func (p *Provider) localLibraryItems(ctx context.Context, db *sql.DB, req provid
 
 	rows, err := db.QueryContext(ctx, `SELECT `+itemColumns+itemJoins+
 		` WHERE mi.library_section_id = ? AND mi.metadata_type = ?`+del+` ORDER BY mi.id LIMIT ? OFFSET ?`,
-		secID, mt, limit, cur.offset)
+		append(append([]any{secID, mt}, sinceArgs...), limit, cur.offset)...)
 	if err != nil {
 		return providers.LibraryItemsPage{}, err
 	}
@@ -523,7 +550,8 @@ func (p *Provider) localLibraryItems(ctx context.Context, db *sql.DB, req provid
 
 	count := func(t int) (int64, error) {
 		var n int64
-		err := db.QueryRowContext(ctx, `SELECT count(*) FROM metadata_items mi WHERE mi.library_section_id = ? AND mi.metadata_type = ?`+del, secID, t).Scan(&n)
+		err := db.QueryRowContext(ctx, `SELECT count(*) FROM metadata_items mi WHERE mi.library_section_id = ? AND mi.metadata_type = ?`+del,
+			append([]any{secID, t}, sinceArgs...)...).Scan(&n)
 		return n, err
 	}
 	var phaseTotal int64 = -1

@@ -20,6 +20,16 @@ All notable changes are documented here. The project follows
   and every session is read-only. Live sessions always stay on the API. See
   docs/local-database.md.
 
+### Changed
+
+- Library tracking no longer pages the whole catalog every 6 hours on servers
+  that can list only what changed. Quick syncs fetch the items changed since
+  the last sync every 15 minutes (`WAYWATCH_LIBRARY_INCREMENTAL_INTERVAL`,
+  negative turns them off) and shortly after the server announces a library
+  change. The complete sync that detects removals now runs every 24 hours on
+  those servers (still 6 hours elsewhere; `WAYWATCH_LIBRARY_SYNC_INTERVAL`
+  overrides both), and their pages hold up to 200 items.
+
 ### Fixed
 
 - Plex real-time events connected to the wrong WebSocket path and always got a

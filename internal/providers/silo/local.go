@@ -59,6 +59,16 @@ var (
 		{"item_people", []string{"id", "content_id", "person_id", "kind", "sort_order"}},
 		{"people", []string{"id", "name"}},
 	}
+	// itemsSinceSchema is the item listing plus the change-time columns the
+	// incremental listing filters on.
+	itemsSinceSchema = []pgTable{
+		{"media_items", []string{"content_id", "type", "title", "year", "genres", "imdb_id", "tmdb_id", "tvdb_id", "updated_at"}},
+		{"episodes", []string{"content_id", "series_id", "title", "season_number", "episode_number", "air_date", "imdb_id", "tmdb_id", "tvdb_id", "updated_at"}},
+		itemsSchema[2], itemsSchema[3], itemsSchema[4],
+		{"media_files", []string{"id", "content_id", "episode_id", "media_folder_id", "resolution", "codec_video", "codec_audio",
+			"hdr", "container", "bitrate", "file_size", "video_tracks", "audio_tracks", "missing_since", "extra_id", "updated_at"}},
+		itemsSchema[6], itemsSchema[7],
+	}
 	// recentSchema is the item listing without file and credit tables.
 	recentSchema = itemsSchema[:5]
 	// libraryListSchema is what the library list and its counts read.

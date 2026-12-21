@@ -90,6 +90,13 @@ func (p *Provider) LibraryItems(ctx context.Context, req providers.LibraryItemsR
 	return p.apiLibraryItems(ctx, req)
 }
 
+// SupportsChangedSince implements providers.IncrementalItemLister. Silo's
+// catalog listing has no changed-since filter (only added_after, which misses
+// edits), so only the PostgreSQL reader can filter, on updated_at
+// (docs/research/silo-api.md, "Incremental listing"). Without it the listing
+// ignores ChangedSince and returns every item, which is a superset.
+func (p *Provider) SupportsChangedSince() bool { return p.local != nil }
+
 func (p *Provider) apiLibraryItems(ctx context.Context, req providers.LibraryItemsRequest) (providers.LibraryItemsPage, error) {
 	const op = "GET /api/v2/admin/catalog/items"
 	limit := req.Limit

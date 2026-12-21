@@ -160,6 +160,22 @@ type LibraryItemsRequest struct {
 	LibraryID string
 	Cursor    string // "" for the first page
 	Limit     int
+	// ChangedSince, when not zero, limits the listing to items the server
+	// added or changed at or after that time. Only adapters that implement
+	// IncrementalItemLister honour it; the caller never sets it for others.
+	// The listing is still paged with Cursor and ends when Next is empty.
+	ChangedSince time.Time
+}
+
+// IncrementalItemLister is implemented by adapters whose LibraryItems can
+// honour LibraryItemsRequest.ChangedSince. It lets the library sync fetch only
+// what changed between full passes. Removals are never visible this way, so a
+// full pass is still needed to notice them.
+type IncrementalItemLister interface {
+	// SupportsChangedSince reports whether this server instance can filter by
+	// change time right now (for example it is false when the adapter reads a
+	// source that has no usable timestamp).
+	SupportsChangedSince() bool
 }
 
 // LibraryItemsPage is one page of library items.

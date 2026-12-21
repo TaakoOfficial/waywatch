@@ -98,7 +98,10 @@ const (
 //
 // Parameters: $1 is the lower bound (content_id for a page, an instant for a
 // recent window) and $2 the row limit; $3 is the library id when library is set.
-func catalogBranch(columns, parent, membership, idColumn, join string, library, recent bool, conditions ...string) string {
+// since is the number of a parameter holding an instant (0 for none): only rows
+// whose item row, library membership or present files changed at or after it
+// are kept. fileOwner is the media_files condition that ties a file to p.
+func catalogBranch(columns, parent, membership, idColumn, join string, library, recent bool, since int, fileOwner string, conditions ...string) string {
 	from, key := parent+" p", "p.content_id"
 	addedAt := "min(l.first_seen_at)"
 	if library {
@@ -112,6 +115,10 @@ func catalogBranch(columns, parent, membership, idColumn, join string, library, 
 	}
 	from += join
 	conditions = append(conditions, "m.added_at IS NOT NULL")
+	if since > 0 {
+		conditions = append(conditions, fmt.Sprintf(`(p.updated_at >= $%[1]d OR m.added_at >= $%[1]d OR EXISTS (
+			SELECT 1 FROM media_files mf WHERE %[2]s AND mf.updated_at >= $%[1]d AND mf.missing_since IS NULL AND mf.extra_id IS NULL))`, since, fileOwner))
+	}
 	order := key
 	if recent {
 		conditions = append(conditions, "m.added_at >= $1")
@@ -138,11 +145,21 @@ func catalogBranch(columns, parent, membership, idColumn, join string, library, 
 
 // catalogPageSQL is one content_id-ordered page of movies, series and
 // episodes: $1 = after, $2 = limit+1, $3 = library id when library is set.
-func catalogPageSQL(library bool) string {
+// With since set (an instant, bound after those) only changed rows are listed.
+func catalogPageSQL(library, since bool) string {
+	n := 0
+	if since {
+		n = 3
+		if library {
+			n = 4
+		}
+	}
 	return `SELECT * FROM (` +
-		catalogBranch(movieCols, "media_items", "media_item_libraries", "content_id", "", library, false, "p.type IN ('movie', 'series')") +
+		catalogBranch(movieCols, "media_items", "media_item_libraries", "content_id", "", library, false, n,
+			"mf.content_id = p.content_id AND mf.episode_id IS NULL", "p.type IN ('movie', 'series')") +
 		"\nUNION ALL\n" +
-		catalogBranch(episodeCols, "episodes", "episode_libraries", "episode_id", episodeSeriesJoin, library, false) +
+		catalogBranch(episodeCols, "episodes", "episode_libraries", "episode_id", episodeSeriesJoin, library, false, n,
+			"mf.episode_id = p.content_id") +
 		`) page ORDER BY content_id COLLATE "C" LIMIT $2`
 }
 
@@ -150,9 +167,9 @@ func catalogPageSQL(library bool) string {
 // $2 = limit. It lists every library.
 func recentSQL() string {
 	return `SELECT * FROM (` +
-		catalogBranch(movieCols, "media_items", "media_item_libraries", "content_id", "", false, true, "p.type = 'movie'") +
+		catalogBranch(movieCols, "media_items", "media_item_libraries", "content_id", "", false, true, 0, "", "p.type = 'movie'") +
 		"\nUNION ALL\n" +
-		catalogBranch(episodeCols, "episodes", "episode_libraries", "episode_id", episodeSeriesJoin, false, true) +
+		catalogBranch(episodeCols, "episodes", "episode_libraries", "episode_id", episodeSeriesJoin, false, true, 0, "") +
 		`) page ORDER BY added_at DESC, content_id COLLATE "C" LIMIT $2`
 }
 
@@ -424,12 +441,20 @@ func (p *Provider) localLibraryItems(ctx context.Context, req providers.LibraryI
 	if limit <= 0 || limit > localMaxLimit {
 		limit = pageLimit
 	}
-	err = p.local.use(ctx, "items", itemsSchema, func(db *sql.DB) error {
+	feature, schema := "items", itemsSchema
+	since := !req.ChangedSince.IsZero()
+	if since {
+		feature, schema = "items-since", itemsSinceSchema
+	}
+	err = p.local.use(ctx, feature, schema, func(db *sql.DB) error {
 		args := []any{after, limit + 1}
 		if lib > 0 {
 			args = append(args, lib)
 		}
-		rs, err := db.QueryContext(ctx, catalogPageSQL(lib > 0), args...)
+		if since {
+			args = append(args, req.ChangedSince.UTC())
+		}
+		rs, err := db.QueryContext(ctx, catalogPageSQL(lib > 0, since), args...)
 		if err != nil {
 			return err
 		}

@@ -401,3 +401,58 @@ func TestLocalReadsNeverWrite(t *testing.T) {
 		t.Fatal("the handle accepted a write")
 	}
 }
+
+func TestLocalLibraryItemsChangedSince(t *testing.T) {
+	m, s := dashUpper(idMovie), dashUpper(idSeries)
+	// Movie saved 2026-12-21 10:00:00.5, series saved earlier, episode has no
+	// DateLastSaved (unreported: always returned).
+	path := newJellyfinDB(t,
+		`ALTER TABLE BaseItems ADD COLUMN DateLastSaved TEXT`,
+		`UPDATE BaseItems SET DateLastSaved = '2026-12-21 10:00:00.5' WHERE Id = '`+m+`'`,
+		`UPDATE BaseItems SET DateLastSaved = '2026-12-20 09:59:59.9999999' WHERE Id = '`+s+`'`,
+	)
+	since := time.Date(2026, 12, 21, 10, 0, 0, 0, time.UTC)
+	list := func(lib string, req providers.LibraryItemsRequest) providers.LibraryItemsPage {
+		t.Helper()
+		fs := itemsServer(t)
+		req.LibraryID = lib
+		got, err := localProvider(t, fs, path).LibraryItems(context.Background(), req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if n := len(fs.requests("GET", "/Items")); n != 0 {
+			t.Fatalf("%d API item requests, want 0", n)
+		}
+		return got
+	}
+	got := list(idLibMovies, providers.LibraryItemsRequest{ChangedSince: since})
+	if len(got.Items) != 1 || got.Items[0].ID != idMovie || got.Total == nil || *got.Total != 1 {
+		t.Fatalf("movies since: %+v", got)
+	}
+	got = list(idLibMovies, providers.LibraryItemsRequest{ChangedSince: since.Add(time.Second)})
+	if len(got.Items) != 0 {
+		t.Fatalf("movies after the save: %+v", got.Items)
+	}
+	// TV: series is older than since, the episode has no DateLastSaved.
+	got = list(idLibTV, providers.LibraryItemsRequest{ChangedSince: since})
+	if len(got.Items) != 1 || got.Items[0].ID != idEpisode || got.Next != "" || *got.Total != 1 {
+		t.Fatalf("tv since: %+v", got)
+	}
+	// Zero ChangedSince lists everything.
+	if got = list(idLibTV, providers.LibraryItemsRequest{}); len(got.Items) != 2 {
+		t.Fatalf("unfiltered: %+v", got.Items)
+	}
+}
+
+func TestLocalChangedSinceWithoutColumnUsesAPI(t *testing.T) {
+	fs := itemsServer(t)
+	p := localProvider(t, fs, newJellyfinDB(t)) // no DateLastSaved column
+	got, err := p.LibraryItems(context.Background(), providers.LibraryItemsRequest{LibraryID: idLibMovies, ChangedSince: time.Now()})
+	if err != nil || len(got.Items) == 0 {
+		t.Fatalf("%+v %v", got, err)
+	}
+	reqs := fs.requests("GET", "/Items")
+	if len(reqs) == 0 || !strings.Contains(reqs[0].Query, "minDateLastSaved=") {
+		t.Fatalf("expected the API fallback to carry the filter: %+v", reqs)
+	}
+}

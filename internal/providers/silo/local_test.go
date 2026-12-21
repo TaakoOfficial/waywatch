@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"database/sql/driver"
 	"errors"
+	"fmt"
 	"io"
 	"log/slog"
 	"reflect"
@@ -99,7 +100,7 @@ func schemaReply(q string, args []driver.NamedValue, missing string) (fakeReply,
 		table := args[1].Value.(string)
 		var out [][]driver.Value
 		seen := map[string]bool{}
-		for _, schema := range [][]pgTable{itemsSchema, libraryListSchema, usersSchema, historySchema} {
+		for _, schema := range [][]pgTable{itemsSchema, itemsSinceSchema, libraryListSchema, usersSchema, historySchema} {
 			for _, t := range schema {
 				if t.name != table {
 					continue
@@ -243,11 +244,11 @@ func TestLocalLibraryItemsMatchAPIMapping(t *testing.T) {
 			t.Fatalf("unexpected statement: %s", q)
 		}
 	}
-	pageSQL := catalogPageSQL(false)
+	pageSQL := catalogPageSQL(false, false)
 	if !strings.Contains(pageSQL, `ORDER BY content_id COLLATE "C" LIMIT $2`) || !strings.Contains(pageSQL, "content_id > $1") || strings.Contains(strings.ToUpper(pageSQL), "OFFSET") {
 		t.Fatal("page query is not keyset on content_id")
 	}
-	if !strings.Contains(catalogPageSQL(true), "sel.media_folder_id = $3") {
+	if !strings.Contains(catalogPageSQL(true, false), "sel.media_folder_id = $3") {
 		t.Fatal("library filter missing")
 	}
 }
@@ -740,5 +741,74 @@ func TestNoDSNInErrorsOrLogs(t *testing.T) {
 		func() (int, error) { return 1, nil })
 	if err != nil || strings.Contains(buf.String(), "hunter2") || strings.Contains(buf.String(), "db.invalid") {
 		t.Fatalf("log leaked the URL: %s (err %v)", buf.String(), err)
+	}
+}
+
+func TestLocalLibraryItemsChangedSince(t *testing.T) {
+	ctx := context.Background()
+	since := time.Date(2026, 12, 21, 10, 0, 0, 0, time.FixedZone("x", 3600))
+	for _, lib := range []string{"", "3"} {
+		api, _ := apiItemsProvider(t)
+		var seen [][]driver.NamedValue
+		var sqls []string
+		f := &fakePG{}
+		inner := itemsHandler("", func(args []driver.NamedValue) [][]driver.Value {
+			seen = append(seen, args)
+			return catalogRows()
+		})
+		f.handler = func(q string, a []driver.NamedValue) fakeReply {
+			if strings.Contains(q, "UNION ALL") {
+				sqls = append(sqls, q)
+			}
+			return inner(q, a)
+		}
+		p := localProvider(t, f, api)
+		p.local.pause = 0
+		if !p.SupportsChangedSince() {
+			t.Fatal("SupportsChangedSince must be true with the local reader")
+		}
+		page, err := p.LibraryItems(ctx, providers.LibraryItemsRequest{LibraryID: lib, Limit: 10, ChangedSince: since})
+		if err != nil || len(page.Items) != 3 {
+			t.Fatalf("lib %q: %+v %v", lib, page, err)
+		}
+		if len(seen) != 1 || len(sqls) != 1 {
+			t.Fatalf("lib %q: %d page queries", lib, len(seen))
+		}
+		n := 3 // $1 after, $2 limit, then the library (when set), then the instant
+		if lib != "" {
+			n = 4
+		}
+		if len(seen[0]) != n {
+			t.Fatalf("lib %q: %d args, want %d", lib, len(seen[0]), n)
+		}
+		got, ok := seen[0][n-1].Value.(time.Time)
+		if !ok || !got.Equal(since) || got.Location() != time.UTC {
+			t.Fatalf("lib %q: instant arg = %#v", lib, seen[0][n-1].Value)
+		}
+		want := fmt.Sprintf("p.updated_at >= $%[1]d OR m.added_at >= $%[1]d OR EXISTS", n)
+		if strings.Count(sqls[0], want) != 2 || strings.Contains(sqls[0], fmt.Sprintf("$%d", n+1)) {
+			t.Fatalf("lib %q: filter missing from both branches:\n%s", lib, sqls[0])
+		}
+		if !strings.Contains(sqls[0], "mf.episode_id = p.content_id") || !strings.Contains(sqls[0], "mf.content_id = p.content_id AND mf.episode_id IS NULL") {
+			t.Fatalf("lib %q: file change condition missing", lib)
+		}
+	}
+	// Without the filter nothing changes.
+	if strings.Contains(catalogPageSQL(false, false), "updated_at") || strings.Contains(catalogPageSQL(true, false), "updated_at") {
+		t.Fatal("unfiltered page query must not mention updated_at")
+	}
+}
+
+func TestChangedSinceSupportAndFallback(t *testing.T) {
+	api, _ := apiItemsProvider(t)
+	if api.SupportsChangedSince() {
+		t.Fatal("the API path has no changed-since filter: SupportsChangedSince must be false without the local reader")
+	}
+	// A database without updated_at: the listing falls back to the API, which
+	// returns everything (a superset of the changes).
+	p := localProvider(t, &fakePG{handler: itemsHandler("media_items.updated_at", nil)}, api)
+	page, err := p.LibraryItems(context.Background(), providers.LibraryItemsRequest{Limit: 50, ChangedSince: testNow})
+	if err != nil || len(page.Items) != 3 || strings.Contains(page.Next, "src=pg") {
+		t.Fatalf("%+v %v", page, err)
 	}
 }

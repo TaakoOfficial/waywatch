@@ -130,6 +130,7 @@ func (p *Provider) apiLibraryItems(ctx context.Context, req providers.LibraryIte
 	q := pageQuery(cur.offset, limit)
 	q.Set("type", typ)
 	q.Set("excludeFields", "file")
+	setUpdatedSince(q, req.ChangedSince)
 	var mc metadataContainer
 	if err := p.get(ctx, "/library/sections/"+url.PathEscape(req.LibraryID)+"/all", q, &mc); err != nil {
 		return providers.LibraryItemsPage{}, err
@@ -180,6 +181,25 @@ func (p *Provider) apiLibraryItems(ctx context.Context, req providers.LibraryIte
 		page.Next = libCursor{types: cur.types, phase: cur.phase + 1}.encode()
 	}
 	return page, nil
+}
+
+// SupportsChangedSince implements providers.IncrementalItemLister. The API path
+// filters with updatedAt and the local path with metadata_items.updated_at
+// (docs/research/plex-api.md, "Incremental listing").
+func (p *Provider) SupportsChangedSince() bool { return true }
+
+// setUpdatedSince limits a section listing to items whose updatedAt is at or
+// after since. updatedAt moves on every change and starts at the time an item
+// is created, so one filter covers added and changed items. The operator is
+// ">>" (is after) and, by the account of the live probes, strict, so the bound
+// is one second earlier than since: whole seconds make that exactly "at or
+// after", and a server that treats ">>" as inclusive only returns one extra
+// second of items.
+func setUpdatedSince(q url.Values, since time.Time) {
+	if since.IsZero() {
+		return
+	}
+	q.Set("updatedAt>>", strconv.FormatInt(since.Unix()-1, 10))
 }
 
 // sectionType returns the type of a library section ("movie", "show",

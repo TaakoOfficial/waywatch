@@ -12522,6 +12522,9 @@
         "generation": {
           "type": "integer"
         },
+        "incremental": {
+          "type": "boolean"
+        },
         "items_seen": {
           "type": "integer"
         },
@@ -12548,6 +12551,12 @@
         },
         "last_error": {
           "type": "string"
+        },
+        "last_incremental_at": {
+          "type": [
+            "integer",
+            "null"
+          ]
         },
         "last_removed": {
           "type": "integer"

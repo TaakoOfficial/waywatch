@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"github.com/TaakoOfficial/waywatch/internal/providers"
 	"github.com/TaakoOfficial/waywatch/internal/providers/localdb"
@@ -174,7 +175,7 @@ func queryRows(ctx context.Context, db *sql.DB, q string, args []any, each func(
 
 // localLibraryItems returns one page of a library from jellyfin.db, in the
 // order the API listing uses (DateCreated, SortName ascending).
-func (p *Provider) localLibraryItems(ctx context.Context, libraryID string, cur listCursor, limit int) (providers.LibraryItemsPage, error) {
+func (p *Provider) localLibraryItems(ctx context.Context, libraryID string, cur listCursor, limit int, since time.Time) (providers.LibraryItemsPage, error) {
 	var page providers.LibraryItemsPage
 	s := p.local.main
 	err := s.use(ctx, "items", p.local.validator(itemsSchema, s), func(db *sql.DB) error {
@@ -191,6 +192,15 @@ func (p *Provider) localLibraryItems(ctx context.Context, libraryID string, cur 
 		}
 		where := tc + ` AND COALESCE(b.IsVirtualItem, 0) = 0 AND ` + itemScope
 		wargs := append(append([]any{}, targs...), scopeArgs...)
+		if !since.IsZero() {
+			// DateLastSaved is what minDateLastSaved compares in the server.
+			// A database without the column cannot answer: use the API.
+			if err := localdb.RequireColumns(ctx, db, "BaseItems", "DateLastSaved"); err != nil {
+				return errUnsupportedLocal("BaseItems has no DateLastSaved column")
+			}
+			where += ` AND ` + savedSinceClause
+			wargs = append(wargs, savedSinceArg(since))
+		}
 
 		if cur.offset == 0 {
 			var n int64
@@ -272,6 +282,20 @@ func (p *Provider) localLibraryItems(ctx context.Context, libraryID string, cur 
 		return providers.LibraryItemsPage{}, err
 	}
 	return page, nil
+}
+
+// savedSinceClause keeps items saved at or after the bound time. The stored
+// text (EF Core writes "2006-01-02 15:04:05.FFFFFFF", the fraction trimmed) is
+// normalised to milliseconds so that values of different lengths compare
+// correctly. An item with no usable DateLastSaved is kept: its change time is
+// unknown, so it must not be skipped.
+const savedSinceClause = `(b.DateLastSaved IS NULL OR strftime('%Y-%m-%d %H:%M:%f', b.DateLastSaved) IS NULL OR
+	strftime('%Y-%m-%d %H:%M:%f', b.DateLastSaved) >= ?)`
+
+// savedSinceArg formats t (floored to the millisecond) the way savedSinceClause
+// normalises the column.
+func savedSinceArg(t time.Time) string {
+	return t.UTC().Truncate(time.Millisecond).Format("2006-01-02 15:04:05.000")
 }
 
 // fillItemDetails adds streams, genres, provider ids and cast to the items.

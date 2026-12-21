@@ -828,3 +828,31 @@ statements from canned rows. It exercises the real SQL builders, row scanning, m
 throttle, once-per-minute reopen, schema probe and API fallback, and asserts the local result
 equals the API-path mapping of the same data (`mapCatalogItem`, `mediaItemOf`, `userOf`,
 `historyEntry.play`). It does not run any SQL against PostgreSQL.
+
+## 10. Incremental listing (changed since)
+
+Adapter state: `SupportsChangedSince()` is **false** for the API path and **true**
+only while the PostgreSQL local reader is configured.
+
+API: `GET /api/v2/admin/catalog/items` has `library_id`, `type`, `added_after` and
+`content_ids` only (section 3.6). `added_after` finds new items, not edited ones,
+and there is no updated-since filter, so the API cannot answer "changed since".
+When ChangedSince is set but the local reader is not in use (not configured, or
+failing and backing off), the listing ignores it and returns everything, which is
+a superset.
+
+Local (PostgreSQL): verified in the schema at
+[`001_schema.sql`](https://github.com/Silo-Server/silo-server/blob/a12a0d609bc0908f49ae41b0b2cb502a98d132fb/migrations/sql/001_schema.sql):
+`media_items.updated_at`, `episodes.updated_at` and `media_files.updated_at` are
+`timestamptz NOT NULL DEFAULT now()`. The main writers set it explicitly
+(`internal/catalog/item_repo.go`, `episode_repo.go`: `updated_at = NOW()`); there is
+no trigger. An item is returned when any of these is at or after the bound (a
+`timestamptz` bound, UTC): the item's `updated_at`, its first library membership
+time (`added_at`), or the `updated_at` of a present non-extra file (a new quality
+or file change). Keyset paging on `content_id` and the cursor are unchanged; the
+bound is bound as the next parameter after `$1`, `$2` and the library id. A
+database without the three columns falls back to the API (full listing).
+
+Not verified: that every code path that edits an item bumps `updated_at`
+(updates of unrelated columns such as `match_ignored_at` do not, and they are not
+listed fields); no run against a live Silo database.

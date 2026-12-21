@@ -878,3 +878,36 @@ These live in `internal/providers/jellyfin/testdata/`. All are synthesized, and 
 | `users.json` | `GET /Users`: admin, normal user with a parental rating and bitrate limit, disabled user |
 | `activity_log_entries.json` | `GET /System/ActivityLog/Entries`: playback start/stop and session-start entries |
 | `playback_reporting_query.json` | `POST /user_usage_stats/submit_custom_query` response. Server-local `DateCreated` (UTC-8 assumed), which lines up about 20 s after the matching activity-log start entries. |
+
+## Incremental listing (changed since)
+
+Adapter state: `SupportsChangedSince()` is **true** for the API and local paths.
+
+API: `GET /Items?minDateLastSaved=<ISO-8601 UTC>&minDateLastSavedForUser=<same>`,
+sent as `2026-12-21T10:00:00.0000000Z`. Both parameters are sent with the same
+value on purpose.
+
+Verified from source (jellyfin/jellyfin):
+- Both are `DateTime?` query parameters, "Optional. The minimum last saved date. Format = ISO",
+  converted with `ToUniversalTime()`
+  ([`ItemsController.cs`](https://github.com/jellyfin/jellyfin/blob/master/Jellyfin.Api/Controllers/ItemsController.cs)).
+- 10.11: `e.DateLastSaved != null && e.DateLastSaved >= value` for each
+  ([`BaseItemRepository.cs`, release-10.11.z](https://github.com/jellyfin/jellyfin/blob/release-10.11.z/Jellyfin.Server.Implementations/Item/BaseItemRepository.cs), around line 1874).
+  So the bound is inclusive, and an item with no `DateLastSaved` is excluded by the API.
+- 10.9 and 10.10: the `MinDateLastSaved` clause is written as
+  `DateLastSaved>=@MinDateLastSavedForUser` but binds `@MinDateLastSaved`
+  ([`SqliteItemRepository.cs`, release-10.10.z](https://github.com/jellyfin/jellyfin/blob/release-10.10.z/Emby.Server.Implementations/Data/SqliteItemRepository.cs), around line 3258),
+  so `minDateLastSaved` alone compares with an unbound (null) value and matches
+  nothing. Sending `minDateLastSavedForUser` as well binds it and makes the
+  clause work; on 10.11 the two are identical.
+
+Local (jellyfin.db, 10.11+): `BaseItems.DateLastSaved` (`DateTime?`, entity
+[`BaseItemEntity.cs`](https://github.com/jellyfin/jellyfin/blob/release-10.11.z/src/Jellyfin.Database/Jellyfin.Database.Implementations/Entities/BaseItemEntity.cs)),
+EF Core text such as `2026-12-21 10:00:00.5` (fraction trimmed). Compared as
+`strftime('%Y-%m-%d %H:%M:%f', DateLastSaved) >= bound` (millisecond, UTC). A
+row with a null or unreadable `DateLastSaved` is returned, not dropped. A
+database without the column falls back to the API. Paging and cursor are
+unchanged (offset over `DateCreated, SortName, Id`).
+
+Not verified: a live run against a server (no result is recorded); items whose
+`DateLastSaved` is null are not returned by the API path.
