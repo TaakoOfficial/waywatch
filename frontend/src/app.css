@@ -329,13 +329,8 @@
 		accent-color: var(--ww-accent);
 	}
 	.badge {
-		@apply inline-flex min-h-[1.375rem] items-center gap-1.5 rounded-md border px-2 py-0.5 text-[0.6875rem] leading-4 font-medium whitespace-nowrap;
-		border-color: color-mix(in srgb, currentColor 26%, transparent);
-		background: linear-gradient(
-			180deg,
-			color-mix(in srgb, currentColor 14%, transparent),
-			color-mix(in srgb, currentColor 8%, transparent)
-		);
+		@apply inline-flex min-h-[1.375rem] items-center gap-1.5 rounded-md px-2 py-0.5 text-[0.6875rem] leading-4 font-medium whitespace-nowrap;
+		background: color-mix(in srgb, currentColor 12%, transparent);
 	}
 	.eyebrow {
 		@apply text-[0.6875rem] font-semibold tracking-wider text-subtle uppercase;
