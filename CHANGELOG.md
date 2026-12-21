@@ -9,6 +9,9 @@ All notable changes are documented here. The project follows
 
 ### Changed
 
+- Refreshed the app shell: the sidebar groups pages into sections, page and card
+  headers are clearer, and the Activity, Agents and Probes pages open with a
+  summary strip (contributed by Pukabyte).
 - Emby and Jellyfin sessions the server pushes over its WebSocket are used
   directly instead of being fetched again, which removes most session polling
   on those servers.
