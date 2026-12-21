@@ -9,6 +9,7 @@
 		eta,
 		formatBitrate,
 		formatClock,
+		displayAddress,
 		formatDateTime,
 		formatDuration,
 		formatTime,
@@ -114,11 +115,16 @@
 				<span class="truncate">{s.server_name}</span>
 				<ProviderBadge provider={s.provider} />
 				{#if s.is_remote === true}
-					<span class="badge text-info"><Icon name="globe" size={11} />Remote</span>
+					<span class="badge text-info"><Icon name="globe" size={13} />Remote</span>
 				{:else if s.is_remote === false}
-					<span class="badge text-muted"><Icon name="home" size={11} />Local</span>
+					<span class="badge text-muted"><Icon name="home" size={13} />Local</span>
 				{/if}
-				{#if s.remote_address}<span class="font-mono text-[0.6875rem] text-subtle">{s.remote_address}</span>{/if}
+				{#if s.remote_address}
+					{@const a = displayAddress(s.remote_address)}
+					<span class="inline-flex items-center gap-1 font-mono text-[0.6875rem] text-subtle" title={a.full}>
+						<span class="rounded border border-line px-1 text-[0.625rem] leading-4">IPv{a.family}</span>{a.text}
+					</span>
+				{/if}
 			</p>
 		</div>
 	</div>

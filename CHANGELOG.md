@@ -5,6 +5,12 @@ All notable changes are documented here. The project follows
 
 ## [Unreleased]
 
+### Changed
+
+- New duotone icon set (Phosphor, MIT) across the app, including play, pause and stop.
+- Provider badges now show a branded tile with the provider's initial in place of a coloured dot.
+- Client addresses on live sessions show an IPv4/IPv6 tag. IPv4-mapped addresses (`::ffff:1.2.3.4`) are shown as plain IPv4 and long IPv6 addresses are shortened, with the full address on hover.
+
 ## [0.1.0-beta.14] - 2026-12-22
 
 ### Added
