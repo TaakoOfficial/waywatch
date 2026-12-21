@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/TaakoOfficial/waywatch/internal/providers"
+	"github.com/TaakoOfficial/waywatch/internal/providers/localdb"
 )
 
 // Per-item library listing (providers.LibraryItemLister).
@@ -157,8 +158,18 @@ func (p *Provider) LibraryItems(ctx context.Context, req providers.LibraryItemsR
 		}
 		cur = c
 	}
+	if p.local == nil || !localListable(cur.types) {
+		return p.apiLibraryItems(ctx, req.LibraryID, cur, limit)
+	}
+	return localdb.Try(p.local.log, "jellyfin library items",
+		func() (providers.LibraryItemsPage, error) { return p.localLibraryItems(ctx, req.LibraryID, cur, limit) },
+		func() (providers.LibraryItemsPage, error) { return p.apiLibraryItems(ctx, req.LibraryID, cur, limit) })
+}
+
+// apiLibraryItems lists one page through GET /Items.
+func (p *Provider) apiLibraryItems(ctx context.Context, libraryID string, cur listCursor, limit int) (providers.LibraryItemsPage, error) {
 	q := url.Values{
-		"parentId":               {req.LibraryID},
+		"parentId":               {libraryID},
 		"recursive":              {"true"},
 		"includeItemTypes":       {cur.types},
 		"excludeLocationTypes":   {"Virtual"},

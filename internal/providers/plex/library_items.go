@@ -90,8 +90,8 @@ func decodeLibCursor(s string) (libCursor, error) {
 	return libCursor{types: types, phase: phase, offset: offset}, nil
 }
 
-// LibraryItems returns one page of a library section.
-func (p *Provider) LibraryItems(ctx context.Context, req providers.LibraryItemsRequest) (providers.LibraryItemsPage, error) {
+// apiLibraryItems returns one page of a library section.
+func (p *Provider) apiLibraryItems(ctx context.Context, req providers.LibraryItemsRequest) (providers.LibraryItemsPage, error) {
 	const op = "GET /library/sections/{id}/all"
 	if req.LibraryID == "" {
 		return providers.LibraryItemsPage{}, providers.Unsupported(op + " (all libraries)")

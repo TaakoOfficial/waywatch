@@ -58,6 +58,10 @@ type Config struct {
 	ClientName string
 	DeviceID   string
 	Version    string
+	// LocalDB is an optional path to the server's own SQLite database. When
+	// set, adapters that support it read library, user and history data from it
+	// and fall back to the API on any failure. Empty means API only.
+	LocalDB string
 }
 
 // LogValue logs a Config without its credential.

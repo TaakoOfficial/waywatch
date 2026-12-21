@@ -64,6 +64,13 @@ openssl rand -base64 32
 To keep using an existing installation's key, copy the contents of
 `secret.key` into the variable.
 
+## Media server local database
+
+Each server can optionally be given the path to the media server's own SQLite
+file, mounted read-only, so library, user and history reads skip the API. It is
+set per server in the Servers page, not by an environment variable. See
+[Local database](local-database.md).
+
 ## Geolocation database
 
 Offline IP geolocation is off unless you set it up, and it is not an

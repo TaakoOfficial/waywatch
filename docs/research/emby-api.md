@@ -804,6 +804,22 @@ FROM PlaybackActivity WHERE rowid > {lastRowId} ORDER BY rowid LIMIT 5000
 
 ---
 
+## 13a. Local database reads (`Config.LocalDB`)
+
+When a server has a local database path, the adapter reads Playback Reporting history from `playback_reporting.db` instead of `POST /user_usage_stats/submit_custom_query`. The path may name that file or any file in the same data directory (for example `library.db`); the plugin database is then `<dir>/playback_reporting.db`. The file is opened read-only (`mode=ro`, `query_only`). Any failure (missing file, locked, missing table or column) falls back to the API, and an open failure is not retried for a minute.
+
+Tables and columns used, all from section 13:
+
+| Table | Columns |
+|---|---|
+| `PlaybackActivity` | `rowid`, `DateCreated`, `UserId`, `ItemId`, `ItemType`, `ItemName`, `PlaybackMethod`, `ClientName`, `DeviceName`, `PlayDuration` (required); `PauseDuration`, `RemoteAddress`, `TranscodeReasons` (read when present) |
+
+The same fixed SELECT and the same row mapping as the API path are used, so `ItemId` values are the ids the API returns (they are written from `NowPlayingItem.Id`). User names still come from `GET /Users/Query`.
+
+Not read locally, and why (all UNVERIFIED against a real Emby database): library items, libraries, recently added, users and devices. Emby's `library.db` is undocumented here; it was not confirmed that the API item id equals `MediaItems.Id`, how genres, people, provider ids and media streams are stored, or where a library's collection type lives (it is in configuration, not the database). Users and devices are held in other stores whose layout was not confirmed. These reads stay on the API rather than risk returning ids or data that differ from it.
+
+---
+
 ## 14. Differences from Jellyfin that matter to an adapter
 
 All Jellyfin facts below come from the Jellyfin stable OpenAPI fetched 2026-12-14, unless a different source is given.
