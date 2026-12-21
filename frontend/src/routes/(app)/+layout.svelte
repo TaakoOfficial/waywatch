@@ -146,7 +146,7 @@
 						{@const active = isActive(item.path)}
 						<li>
 							<a href={resolve(item.path)} aria-current={active ? 'page' : undefined} title={compact ? item.label : undefined}
-								class="group flex min-h-10 items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors motion-reduce:transition-none {active ? 'bg-accent-soft text-fg shadow-[inset_2px_0_0_var(--ww-accent)]' : 'text-muted hover:bg-hover hover:text-fg'} {compact ? 'justify-center' : ''}">
+								class="group flex min-h-10 items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors motion-reduce:transition-none {active ? 'bg-accent-soft text-fg ring-1 ring-inset ring-accent/20' : 'text-muted hover:bg-hover hover:text-fg'} {compact ? 'justify-center' : ''}">
 								<Icon name={item.icon} size={18} class={active ? 'text-accent' : 'text-subtle group-hover:text-muted'} />
 								<span class={compact ? 'sr-only' : ''}>{item.label}</span>
 							</a>
