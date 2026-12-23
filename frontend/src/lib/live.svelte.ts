@@ -234,13 +234,7 @@ class LiveStore {
 
 export const live = new LiveStore();
 
-/** Position interpolated from the last observation while playing. */
-export function livePosition(s: LiveSession, observedAt: number | null, now: number): number {
-	let pos = s.position_ms;
-	if (s.state === 'playing' && observedAt) pos += Math.max(0, now - observedAt);
-	const dur = s.item.duration_ms;
-	return dur && dur > 0 ? Math.min(pos, dur) : pos;
-}
+export { livePosition } from './livePosition';
 
 /** Bitrate being delivered (output if reported, else source). */
 export function sessionBitrate(s: LiveSession): number {

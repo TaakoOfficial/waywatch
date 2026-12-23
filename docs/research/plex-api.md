@@ -277,10 +277,16 @@ That these fields appear on live sessions of current PMS versions is
   live server answers that with 404 and accepts only
   `/:/websockets/notifications` (plural, 101 Switching Protocols), which is
   also what python-plexapi uses. Waywatch uses the plural path.
-- Waywatch sends the token as a header on the upgrade request, reacts only to
-  `type: "playing"` (a `stopped` state signals a stop, anything else a
-  change) and then re-reads `/status/sessions`. Positions and details always
-  come from polling, so an unexpected message format degrades to polling.
+- Also community-documented, and used when present: `ratingKey`, `viewOffset`
+  and `transcodeSession` on `PlaySessionStateNotification`, and messages of
+  type `transcodeSession.start`/`.update`/`.end` with a `TranscodeSession`
+  array. **UNVERIFIED** against a live server by this project.
+- Waywatch sends the token as a header on the upgrade request. A `playing`
+  message about a session it knows updates that session's state and position
+  in its own copy of the list. A stop, an unknown session, another item or
+  another transcode makes it re-read `/status/sessions`, as does a message
+  without `viewOffset`, so an unexpected message format degrades to polling.
+  The list is also re-read about once a minute.
 - The capability is off when `GET /` reports `eventStream: false`.
 
 ### 3.11 Library items: `GET /library/sections/{sectionId}/all`

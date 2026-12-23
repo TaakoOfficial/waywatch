@@ -46,6 +46,7 @@ type Provider struct {
 	seqM    sync.Mutex
 	seq     map[string]int64 // last command sequence sent, per session
 	posters posterCache
+	live    liveSessions
 	// local reads Silo's own PostgreSQL database when Config.LocalDB is a
 	// postgres:// URL; nil otherwise (see local.go).
 	local *localState
@@ -61,6 +62,7 @@ var (
 	_ providers.LibraryItemLister   = (*Provider)(nil)
 	_ providers.ScheduledTaskLister = (*Provider)(nil)
 	_ providers.EventStreamer       = (*Provider)(nil)
+	_ providers.SessionCache        = (*Provider)(nil)
 	_ providers.ImageFetcher        = (*Provider)(nil)
 )
 

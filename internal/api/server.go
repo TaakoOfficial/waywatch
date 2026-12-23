@@ -74,6 +74,7 @@ type Deps struct {
 
 // Server is the HTTP handler.
 type Server struct {
+	artwork artwork
 	Deps
 	mux          *http.ServeMux
 	loginLimiter *rateLimiter

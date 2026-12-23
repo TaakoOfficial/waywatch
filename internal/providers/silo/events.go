@@ -61,8 +61,11 @@ type wsSubscribe struct {
 // It emits EventConnected on the server's hello, EventPlaybackStarted for
 // session.started, EventPlaybackStopped for session.stopped and
 // EventSessionsChanged for pause, resume, sessions.replaced and the
-// subscribe snapshot. Events carry no session list: Silo delivers at most
-// once and never pushes positions, so the consumer re-polls Sessions.
+// subscribe snapshot. Start, pause and resume carry the whole session and a
+// stop names it, so these are applied to the cached list (see liveSessions)
+// and marked Cached. sessions.replaced, the snapshot and events without the
+// expected data ask the consumer to fetch Sessions. Silo delivers at most once
+// and never pushes positions, so the consumer still fetches now and then.
 //
 // Stream returns nil when the server ends the connection in a way that calls
 // for an immediate reconnect (lifetime reached, access changed, normal
@@ -153,7 +156,7 @@ func (p *Provider) Stream(ctx context.Context, emit func(providers.Event)) error
 				continue
 			}
 			if k, ok := sessionEventKind(f.Event); ok {
-				emit(providers.Event{Kind: k, At: at})
+				emit(providers.Event{Kind: k, Cached: p.live.apply(f.Event, f.Data, p.now()), At: at})
 			}
 		case "access_changed":
 			// The server follows with close 4001; reconnect with a new ticket.

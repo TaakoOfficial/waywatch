@@ -957,6 +957,38 @@ runs are within noise. Latencies under load are higher than the single-request
 benchmarks because 8 clients compete for the CPU with 50 pollers and the
 history writes of 500 streams.
 
+## Requests to media servers
+
+`scripts/apiload` runs Waywatch against SYNTHETIC Plex and Silo servers in
+the same process and counts every request. Players report their position every
+10 s; on every server with streams one pauses or resumes every 4 s, and one
+stops and another starts every 10 s. Ten browsers load the same 24 posters of
+the large servers. Both versions ran at the same time on Linux (Docker, 10
+CPUs) for 60 s.
+
+| Server | Session list requests/min, beta.26 | now | MiB/min, beta.26 | now | Change visible after, median (slowest), beta.26 | now |
+|---|---:|---:|---:|---:|---:|---:|
+| Plex, 5 streams | 42 | 12 | 0.41 | 0.12 | 0.23 s (0.90 s) | 0.13 s (0.32 s) |
+| Plex, 200 streams | 69 | 12 | 26.6 | 4.6 | 0.69 s (1.16 s) | 0.26 s (0.39 s) |
+| Plex, 1,000 streams | 46 | 5 | 88.1 | 9.6 | 1.32 s (2.08 s) | 0.28 s (6.45 s) |
+| Silo, 5 streams | 24 | 2 | 0.11 | 0.01 | 0.22 s (0.80 s) | 0.13 s (0.85 s) |
+| Silo, 200 streams | 24 | 2 | 4.4 | 0.4 | 0.27 s (0.80 s) | 0.16 s (0.95 s) |
+| Silo, 1,000 streams | 88 | 5 | 16.3 | 0.9 | 3.0 s (5.4 s) | 0.25 s (1.06 s) |
+
+No change was missed in either version. Each poster was requested 10 times
+before and once now.
+
+- Requests no longer grow with the number of streams, only with how often
+  something starts, stops or changes: the simulated churn causes nearly all
+  of the 12 requests a minute on Plex. Without any, about one a minute is scheduled.
+- With 1,000 streams the simulated Plex takes half a second to list them.
+  Waywatch then leaves up to 10 s between two fetches, so a start can show
+  later than before when another one just happened.
+- The servers only imitate the notifications of Plex and Silo. The test shows
+  how often Waywatch asks, not how a real server copes. Emby and Jellyfin push
+  whole session lists and were already fetched about once a minute; they are
+  not part of the test.
+
 ## Targets
 
 For "a standard installation with a small number of connected media

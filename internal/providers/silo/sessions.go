@@ -16,6 +16,8 @@ import (
 // (GET /api/v2/admin/sessions, admin:monitor:read).
 func (p *Provider) Sessions(ctx context.Context) ([]providers.Session, error) {
 	var out []providers.Session
+	var live []liveSession
+	asked := p.now()
 	err := paginate(ctx, func(cursor string) (*pageInfo, error) {
 		var col sessionCollection
 		if err := p.c.Do(ctx, http.MethodGet, apiPrefix+"/admin/sessions", pageQuery(pageLimit, cursor), nil, &col); err != nil {
@@ -25,13 +27,16 @@ func (p *Provider) Sessions(ctx context.Context) ([]providers.Session, error) {
 			if s.SessionID == "" {
 				continue
 			}
-			out = append(out, mapSession(s))
+			m := mapSession(s)
+			out = append(out, m)
+			live = append(live, liveSession{seq: s.LifecycleSeq, s: m})
 		}
 		return col.Page, nil
 	})
 	if err != nil {
 		return nil, err
 	}
+	p.live.replace(live, asked)
 	return out, nil
 }
 

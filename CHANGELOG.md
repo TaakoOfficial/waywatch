@@ -5,6 +5,19 @@ All notable changes are documented here. The project follows
 
 ## [Unreleased]
 
+## [0.1.0-beta.27] - 2026-12-23
+
+### Changed
+
+- Waywatch asks media servers for far less while people are watching. Plex and Silo already push what changes, and Waywatch now uses that instead of downloading the whole session list again. In a synthetic test with 200 streams, session list requests fell from 69 to 12 a minute on Plex and from 24 to 2 on Silo, and changes show up sooner. The list is still read once a minute on Plex and every 30 seconds on Silo as a check. See `docs/performance.md`.
+- Posters are kept in memory (up to 32 MB), so a media server prepares each one once instead of once per browser.
+- Servers that answer slowly are asked less often.
+- Emby and Jellyfin are asked to send routine session updates every 5 seconds instead of every 1.5 to 2.
+
+### Fixed
+
+- Progress bars take the age of the last position report into account.
+
 ## [0.1.0-beta.26] - 2026-12-23
 
 ### Fixed

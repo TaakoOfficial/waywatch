@@ -230,6 +230,10 @@ type Change struct {
 	Play   *Play
 	Live   *Play
 	Events []PlayEvent
+	// Quiet is set when the observation brought no news about the play: the
+	// same position report and state as before. Its counters are complete in
+	// the next change, so it need not be stored on its own.
+	Quiet bool
 }
 
 type staleMarker struct {
@@ -446,11 +450,12 @@ func (m *Machine) update(now time.Time, p *Play, s providers.Session) Change {
 			}
 			p.acctAt = now
 		}
+		quiet := len(events) == 0
 		pos, maxPos := p.LastPositionMS, p.MaxPositionMS
 		applySessionFields(p, s)
 		p.LastPositionMS, p.MaxPositionMS = pos, maxPos
 		p.LastSeenAt = now
-		return Change{Kind: ChangeUpdated, Play: p.clone(), Live: p, Events: events}
+		return Change{Kind: ChangeUpdated, Play: p.clone(), Live: p, Events: events, Quiet: quiet}
 	}
 	dt := now.Sub(p.acctAt)
 	if dt < 0 {

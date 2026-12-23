@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"net/http"
 	"strings"
 	"time"
@@ -293,18 +292,17 @@ func (s *Server) image(w http.ResponseWriter, r *http.Request) error {
 	if !okf {
 		return notFound("This server does not provide images.")
 	}
-	body, ctype, err := fetcher.Image(r.Context(), itemID, kind, width)
+	data, ctype, err := s.artwork.get(r.Context(), artKey{from: fetcher, id: itemID, kind: kind, width: width})
 	if err != nil {
 		return notFound("Image not available.")
 	}
-	defer body.Close()
 	if !strings.HasPrefix(ctype, "image/") || strings.Contains(ctype, "svg") {
 		return notFound("Image not available.")
 	}
 	w.Header().Set("Content-Type", ctype)
 	w.Header().Set("Cache-Control", "private, max-age=86400")
 	w.Header().Set("Content-Security-Policy", "default-src 'none'")
-	_, _ = io.Copy(w, io.LimitReader(body, 10<<20))
+	_, _ = w.Write(data)
 	return nil
 }
 

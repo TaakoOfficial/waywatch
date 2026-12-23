@@ -71,8 +71,8 @@ func TestStreamSubscribesAndEmitsSessions(t *testing.T) {
 	sessions := readFixture(t, "sessions.json")
 	gotKeepAlive := make(chan struct{})
 	wsServer(t, fs, func(ctx context.Context, c *websocket.Conn) {
-		if m := readMsg(ctx, t, c); m.MessageType != "SessionsStart" || m.Data != "0,1500" {
-			t.Errorf("first message = %+v, want SessionsStart 0,1500", m)
+		if m := readMsg(ctx, t, c); m.MessageType != "SessionsStart" || m.Data != "0,5000" {
+			t.Errorf("first message = %+v, want SessionsStart 0,5000", m)
 		}
 		// Like the server: demand a keepalive right after connect.
 		_ = send(ctx, c, `{"MessageType":"ForceKeepAlive","Data":60,"MessageId":"a1"}`)

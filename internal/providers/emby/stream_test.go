@@ -49,7 +49,7 @@ func TestStreamSubscribesAndEmits(t *testing.T) {
 		}
 		var sub wsMessage
 		_ = json.Unmarshal(data, &sub)
-		if sub.MessageType != "SessionsStart" || string(sub.Data) != `"0,2000"` {
+		if sub.MessageType != "SessionsStart" || string(sub.Data) != `"0,5000"` {
 			serverErr <- "bad subscription: " + string(data)
 			return
 		}
