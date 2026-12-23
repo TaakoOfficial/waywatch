@@ -9,6 +9,7 @@
 	import {
 		buildReportInput,
 		describeSchedule,
+		DOWNLOAD_FORMATS,
 		downloadUrl,
 		rangePhrase,
 		reportFormFrom,
@@ -175,7 +176,7 @@
 
 <PageHeader
 	title="Reports"
-	description="Daily, weekly or monthly summaries of playback, quality and server health, sent to your notification channels or downloaded as HTML, CSV or JSON."
+	description="Daily, weekly or monthly summaries of playback, quality and server health, sent to your notification channels or downloaded as HTML, PNG, CSV or JSON."
 >
 	{#snippet actions()}
 		{#if allowed && manage.allowed}
@@ -303,7 +304,7 @@
 						</button>
 						<span class="mx-1 h-4 w-px bg-line" aria-hidden="true"></span>
 						<span class="text-xs text-subtle" id="dl-{r.id}">Download</span>
-						{#each ['html', 'csv', 'json'] as const as f (f)}
+						{#each DOWNLOAD_FORMATS as f (f)}
 							<a class="btn btn-ghost btn-sm" href={downloadUrl(r.id, f)} download aria-describedby="dl-{r.id}">
 								<Icon name="download" size={14} />{f.toUpperCase()}<span class="sr-only"> of {r.name}</span>
 							</a>

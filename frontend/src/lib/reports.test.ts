@@ -25,7 +25,7 @@ const report: Report = {
 	schedule: { frequency: 'monthly', time: '07:30', day_of_month: 3, timezone: 'Europe/Berlin' },
 	range: 'previous_week',
 	top_n: 5,
-	branding: { title: 'Home', footer: 'Thanks', show_logo: false, show_posters: false },
+	branding: { title: 'Home', footer: 'Thanks', show_logo: false, show_posters: false, chat_picture: false },
 	channel_ids: [4],
 	channels: [{ id: 4, name: 'Mail', kind: 'email', enabled: true }],
 	next_run_at: null,
@@ -70,7 +70,7 @@ describe('report form', () => {
 		expect(input.schedule).toEqual({ frequency: 'weekly', time: '08:00', weekday: 1, timezone: 'America/Chicago' });
 		expect(input.range).toBe('');
 		expect(input.top_n).toBe(10);
-		expect(input.branding).toEqual({ title: '', footer: '', show_logo: true, show_posters: false });
+		expect(input.branding).toEqual({ title: '', footer: '', show_logo: true, show_posters: false, chat_picture: true });
 	});
 
 	it('round-trips an existing report and keeps an explicit range', () => {

@@ -5,6 +5,17 @@ All notable changes are documented here. The project follows
 
 ## [Unreleased]
 
+## [0.1.0-beta.25] - 2026-12-23
+
+### Added
+
+- Reports are now sent to Discord and Telegram as a picture that looks like the email, instead of a text summary. Slack gets it too once its channel has a bot token and a channel ID, because Slack webhooks cannot carry files. The report editor has a Chat picture preview and a switch to go back to text, and reports can be downloaded as PNG. Reports with titles the built-in fonts cannot draw, such as Japanese or Arabic, are sent as text. See `docs/reports.md`.
+- Items deleted from Plex and Silo servers read through their own database are noticed within about two hours instead of up to two days. Waywatch checks hourly which tracked items still exist, and ignores the result when a large part of the library is missing at once. `WAYWATCH_LIBRARY_REMOVAL_INTERVAL` changes the interval.
+
+### Changed
+
+- The frequent library sync of a Silo server read through its own database finds what changed much faster when little has changed, which is the usual case. On a large library a one-hour window went from about 22 to 5 seconds. Catching up after several days takes longer than before (about 9 seconds instead of 1 for a week). Thanks to Pukabyte (#25).
+
 ## [0.1.0-beta.24] - 2026-12-23
 
 ### Added

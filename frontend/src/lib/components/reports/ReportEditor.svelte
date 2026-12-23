@@ -339,7 +339,7 @@
 							<span>
 								Show posters next to movies and series
 								<span class="block text-xs text-muted">
-									Read from the media server when the report is built and sent inline with email. Channels that cannot show inline images (Discord, chat apps) ignore them. Up to 12 small posters.
+									Read from the media server when the report is built. Shown in email, downloads and the chat picture. Up to 12 small posters.
 								</span>
 							</span>
 						</label>
@@ -370,8 +370,18 @@
 							{/each}
 						</div>
 						<p class="help">
-							Email gets the full report. Other channels get a short summary. Quiet hours do not apply to reports.
+							Email gets the full report. Other channels get a shorter version. Quiet hours do not apply to reports.
 						</p>
+						<label class="mt-3 flex items-start gap-2 text-sm">
+							<input type="checkbox" class="checkbox mt-0.5" bind:checked={form.chatPicture} />
+							<span>
+								Send as a picture to chat channels
+								<span class="block text-xs text-muted">
+									Discord and Telegram show it right away. Slack needs a bot token and a channel ID in its channel settings.
+									The rest get text.
+								</span>
+							</span>
+						</label>
 					{/if}
 					{@render err('channels')}
 				</fieldset>

@@ -193,7 +193,7 @@ func (s *Service) BuildReport(ctx context.Context, r *Report, run *Run, scope []
 }
 
 // Message renders d for delivery: the HTML document with the logo as an
-// inline image, a plain-text summary and highlights.
+// inline image, a picture for chat channels, a plain-text summary and highlights.
 func Message(d *Data) (*notify.Message, error) {
 	html, err := RenderHTML(d, LogoCID)
 	if err != nil {
@@ -206,6 +206,14 @@ func Message(d *Data) (*notify.Message, error) {
 		m.Inline = []notify.InlineImage{{ContentID: logoCID, ContentType: "image/png", Data: logoPNG}}
 	}
 	m.Inline = append(m.Inline, d.inlineImages()...)
+	if p := d.Branding.ChatPicture; p == nil || *p {
+		png, err := RenderPicture(d)
+		if err == nil {
+			m.Picture = &notify.Picture{Name: FileName(d, "png"), Alt: text, Data: png}
+		} else {
+			m.PictureNote = "Sent as text: " + err.Error() + "."
+		}
+	}
 	// In-app notifications without a server are visible to every account
 	// with notifications.view, including accounts limited to other servers,
 	// so only single-server reports carry their figures in-app.

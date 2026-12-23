@@ -4,6 +4,7 @@
 	import { formatDateTime, humanize } from '../../format.ts';
 	import { notifyData } from '../../notify-data.svelte.ts';
 	import {
+		DOWNLOAD_FORMATS,
 		downloadUrl,
 		formatPeriod,
 		formatRunDuration,
@@ -117,7 +118,7 @@
 						</div>
 						{#if r.status !== 'running'}
 							<div class="flex flex-wrap gap-1" role="group" aria-label="Download run {r.id}">
-								{#each ['html', 'csv', 'json'] as const as f (f)}
+								{#each DOWNLOAD_FORMATS as f (f)}
 									<a class="btn btn-ghost btn-sm" href={downloadUrl(r.report_id, f, r.id)} download>
 										<Icon name="download" size={14} />{f.toUpperCase()}
 									</a>
@@ -137,6 +138,7 @@
 									<span class="text-subtle">{notifyData.kind(d.channel_kind)?.name ?? humanize(d.channel_kind)}</span>
 									{#if d.attempts > 1}<span class="text-subtle">{d.attempts} attempts</span>{/if}
 									{#if d.error}<span class="basis-full break-words text-muted">{d.error}</span>{/if}
+									{#if d.note}<span class="basis-full break-words text-muted">{d.note}</span>{/if}
 								</li>
 							{/each}
 						</ul>

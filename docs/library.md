@@ -84,9 +84,27 @@ complete sync as failed. The Libraries page shows the last quick sync.
 
 A quick sync cannot see deletions, because a deleted item is simply absent
 from the answer. It never changes removal counters, so it cannot cause a false
-removal. Removals are found only by the complete sync, which is why it is kept
-(rarely) and still needs two complete syncs in a row to miss an item.
+removal. Removals are found by the complete sync and by removal checks.
 A manual sync always runs a complete sync.
+
+### Removal checks
+
+For Plex and Silo servers with [local database access](local-database.md),
+Waywatch asks the server's database once an hour which of the tracked items
+still exist (`WAYWATCH_LIBRARY_REMOVAL_INTERVAL`, negative turns it off). It
+looks up ids only, 500 at a time, so it is far lighter than a complete sync.
+
+- An item is marked removed when two checks in a row do not find it, so usually
+  one to two hours after it was deleted. Plex keeps deleted items until its
+  trash is emptied, but marks them, and Waywatch counts them as deleted.
+- If more than 100 items and more than 5% of the library are missing at once,
+  the check is ignored: a drive or library is probably offline. The complete
+  sync then decides.
+- There is no fallback to the API. If the database cannot be read, nothing is
+  marked and the check runs again later.
+
+Emby, Jellyfin and servers without local database access rely on the complete
+sync.
 
 ### Baseline, additions and removals
 
@@ -95,7 +113,7 @@ A manual sync always runs a complete sync.
   nothing is announced.
 - Later syncs record an **addition** for every item id not tracked before.
 - An item is **removed** once it was missing from **two complete syncs in a
-  row**. One miss is not enough, because offset paging over a library that
+  row**, or from two [removal checks](#removal-checks) in a row. One miss is not enough, because offset paging over a library that
   changes during a sync can skip an item.
 - An item that comes back after it was removed is recorded as **restored**
   and is not announced as new.

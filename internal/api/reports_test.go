@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"io"
 	"log/slog"
 	"net/http"
@@ -130,12 +131,20 @@ func TestReportsLifecycle(t *testing.T) {
 	}
 
 	var pv struct {
-		HTML string
-		Text string
-		Data reports.Data
+		HTML    string
+		Picture string
+		Text    string
+		Data    reports.Data
 	}
 	if code := a.do("POST", "/api/v1/reports/preview", in, &pv); code != 200 {
 		t.Fatalf("preview: %d", code)
+	}
+	if !strings.HasPrefix(pv.Picture, "data:image/png;base64,") {
+		t.Fatalf("preview picture %.40q", pv.Picture)
+	}
+	if resp, b := a.rawResp(fmt.Sprintf("/api/v1/reports/%d/download?format=png", rep.ID)); resp.StatusCode != 200 ||
+		resp.Header.Get("Content-Type") != "image/png" || !strings.HasPrefix(string(b), "\x89PNG") {
+		t.Fatalf("png download: %d %s", resp.StatusCode, resp.Header.Get("Content-Type"))
 	}
 	if !strings.Contains(pv.HTML, "Daily &lt;digest&gt;") || !strings.Contains(pv.HTML, "A &lt;Film&gt;") || pv.Data.Summary == nil || pv.Data.Summary.Plays != 1 {
 		t.Fatalf("preview %+v", pv.Data.Summary)

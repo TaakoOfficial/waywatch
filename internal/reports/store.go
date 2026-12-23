@@ -72,6 +72,10 @@ func scanReport(row interface{ Scan(...any) error }) (*Report, error) {
 	}
 	_ = json.Unmarshal([]byte(sched), &r.Schedule)
 	_ = json.Unmarshal([]byte(brand), &r.Branding)
+	if r.Branding.ChatPicture == nil {
+		t := true
+		r.Branding.ChatPicture = &t
+	}
 	if next.Valid {
 		r.NextRunAt = &next.Int64
 	}

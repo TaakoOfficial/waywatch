@@ -5,7 +5,11 @@ import { browserTimeZone } from './notifications.ts';
 
 export type Frequency = 'daily' | 'weekly' | 'monthly';
 export type RangeKind = 'previous_day' | 'previous_week' | 'previous_month';
-export type DownloadFormat = 'html' | 'csv' | 'json';
+export type DownloadFormat = 'html' | 'png' | 'csv' | 'json';
+
+/** Download formats in the order they are offered. */
+export const DOWNLOAD_FORMATS: DownloadFormat[] = ['html', 'png', 'csv', 'json'];
+
 export type RunStatus = 'running' | 'sent' | 'partial' | 'failed' | 'skipped';
 
 export interface SectionInfo {
@@ -37,8 +41,10 @@ export interface Branding {
 	title: string;
 	footer: string;
 	show_logo: boolean;
-	/** Posters next to movies and series in Recently added (needs inline-image support, such as email). */
+	/** Posters next to movies and series in Recently added (email, downloads and the chat picture). */
 	show_posters: boolean;
+	/** Chat channels that can show a picture get one instead of the text. */
+	chat_picture: boolean;
 }
 
 export interface ChannelRef {
@@ -56,6 +62,8 @@ export interface DeliveryResult {
 	status: string;
 	attempts: number;
 	error?: string;
+	/** Why the report arrived, but not as intended (as text instead of a picture). */
+	note?: string;
 	delivery_id?: number;
 }
 
@@ -110,6 +118,9 @@ export interface ReportInput {
 
 export interface PreviewResult {
 	html: string;
+	/** The chat picture as a data: URI; empty when there is none, see picture_note. */
+	picture: string;
+	picture_note: string;
 	text: string;
 	lead: string;
 	fields: { name: string; value: string; inline?: boolean }[];
@@ -167,6 +178,7 @@ export interface ReportForm {
 	footer: string;
 	showLogo: boolean;
 	showPosters: boolean;
+	chatPicture: boolean;
 	channelIds: number[];
 }
 
@@ -188,6 +200,7 @@ export function newReportForm(timezone = browserTimeZone()): ReportForm {
 		footer: '',
 		showLogo: true,
 		showPosters: false,
+		chatPicture: true,
 		channelIds: []
 	};
 }
@@ -228,6 +241,7 @@ export function reportFormFrom(r: Report): ReportForm {
 		footer: r.branding.footer,
 		showLogo: r.branding.show_logo,
 		showPosters: r.branding.show_posters ?? false,
+		chatPicture: r.branding.chat_picture ?? true,
 		channelIds: [...r.channel_ids]
 	};
 }
@@ -295,7 +309,13 @@ export function buildReportInput(
 			schedule,
 			range: f.range,
 			top_n: Number.isInteger(topN) ? topN : LIMITS.topNDefault,
-			branding: { title, footer, show_logo: f.showLogo, show_posters: f.showPosters && f.sections.includes('recently_added') },
+			branding: {
+				title,
+				footer,
+				show_logo: f.showLogo,
+				show_posters: f.showPosters && f.sections.includes('recently_added'),
+				chat_picture: f.chatPicture
+			},
 			channel_ids: opts.preview ? [] : [...f.channelIds]
 		},
 		errors

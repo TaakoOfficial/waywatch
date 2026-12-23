@@ -1,11 +1,17 @@
 <script lang="ts">
 	// Shows a report preview: the email/download HTML in a sandboxed frame
-	// (no scripts, no same-origin access) and the short summary chat channels get.
+	// (no scripts, no same-origin access), the picture chat channels get and the
+	// short text for the channels that cannot show it.
 	import type { PreviewResult } from '../../reports.ts';
 	import Notice from '../Notice.svelte';
 
 	let { preview, busy = false }: { preview: PreviewResult; busy?: boolean } = $props();
-	let view = $state<'html' | 'summary'>('html');
+	let view = $state<'html' | 'picture' | 'summary'>('html');
+	const views = [
+		['html', 'Email and download'],
+		['picture', 'Chat picture'],
+		['summary', 'Chat text']
+	] as const;
 	const uid = `rpv-${Math.random().toString(36).slice(2, 8)}`;
 </script>
 
@@ -13,25 +19,18 @@
 	<Notice kind="info">
 		{preview.notice} Period: {preview.data.period.label} ({preview.data.period.timezone}).
 	</Notice>
-	<div class="flex gap-1" role="radiogroup" aria-label="Preview format">
-		<button
-			type="button"
-			role="radio"
-			aria-checked={view === 'html'}
-			class="btn btn-sm {view === 'html' ? 'btn-primary' : 'btn-ghost'}"
-			onclick={() => (view = 'html')}
-		>
-			Email and download
-		</button>
-		<button
-			type="button"
-			role="radio"
-			aria-checked={view === 'summary'}
-			class="btn btn-sm {view === 'summary' ? 'btn-primary' : 'btn-ghost'}"
-			onclick={() => (view = 'summary')}
-		>
-			Chat summary
-		</button>
+	<div class="flex flex-wrap gap-1" role="radiogroup" aria-label="Preview format">
+		{#each views as [id, label] (id)}
+			<button
+				type="button"
+				role="radio"
+				aria-checked={view === id}
+				class="btn btn-sm {view === id ? 'btn-primary' : 'btn-ghost'}"
+				onclick={() => (view = id)}
+			>
+				{label}
+			</button>
+		{/each}
 	</div>
 	{#if view === 'html'}
 		<iframe
@@ -41,11 +40,21 @@
 			srcdoc={preview.html}
 			class="h-[65dvh] w-full rounded-md border border-line bg-white"
 		></iframe>
+	{:else if view === 'picture'}
+		{#if preview.picture}
+			<img src={preview.picture} alt={preview.text} class="h-auto w-full rounded-md border border-line bg-white" />
+			<p class="text-xs text-subtle">
+				Discord and Telegram show this picture. Slack does too once its channel has a bot token and a channel ID. Long
+				lists are shortened to keep it readable.
+			</p>
+		{:else}
+			<Notice kind="info">{preview.picture_note}</Notice>
+		{/if}
 	{:else}
 		<div class="space-y-3 rounded-md bg-sunken p-3" aria-labelledby="{uid}-s">
 			<p id="{uid}-s" class="text-xs text-subtle">
-				Discord gets this as an embed; Slack, Telegram, webhooks and the other channels get the same text. In-app
-				notifications for reports covering several servers only link to the Reports page.
+				Channels that cannot show the picture get this text, and so does every chat channel when pictures are turned off.
+				In-app notifications for reports covering several servers only link to the Reports page.
 			</p>
 			{#if preview.lead}<p class="text-sm break-words whitespace-pre-line text-fg">{preview.lead}</p>{/if}
 			{#if preview.fields.length}
