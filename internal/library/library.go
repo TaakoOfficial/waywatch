@@ -14,7 +14,8 @@
 // The first complete pass of a server is its baseline: items found then are
 // the existing library and are neither recorded as additions nor announced.
 // Later passes record additions (new item ids), removals (items missing from
-// two complete passes in a row) and restorations, and publish one
+// two complete passes in a row, or from two removal checks in a row where the
+// adapter supports those; see presence.go) and restorations, and publish one
 // events.TopicLibraryAdded digest per pass for the "new media added"
 // notification. Nothing here ever changes anything on a media server.
 package library
@@ -53,6 +54,10 @@ type Options struct {
 	// IncrementalInterval between incremental passes (default 15m). Negative
 	// disables incremental passes, including those triggered by events.
 	IncrementalInterval time.Duration
+	// RemovalInterval between removal checks of a server whose adapter can
+	// look up item ids directly (default 1h). Negative disables them; complete
+	// passes still find removals.
+	RemovalInterval time.Duration
 	// Debounce is how long after the last library-changed event an
 	// incremental pass starts (default 30s).
 	Debounce time.Duration
@@ -72,6 +77,9 @@ type Options struct {
 func (o *Options) defaults() {
 	if o.IncrementalInterval == 0 {
 		o.IncrementalInterval = 15 * time.Minute
+	}
+	if o.RemovalInterval == 0 {
+		o.RemovalInterval = time.Hour
 	}
 	if o.Debounce <= 0 {
 		o.Debounce = 30 * time.Second
@@ -125,6 +133,8 @@ type Service struct {
 	pages   map[pageKey]int
 	running int64 // server being synced, 0 when idle
 	wg      sync.WaitGroup
+
+	presence map[int64]*presenceState // used by the scheduler loop only
 }
 
 // New creates the service. prov may be nil in tests that only query.
@@ -132,7 +142,8 @@ func New(db *database.DB, srv *servers.Store, prov ProviderSource, hub *events.H
 	opts.defaults()
 	return &Service{db: db, servers: srv, prov: prov, hub: hub, log: log, opts: opts, now: time.Now,
 		wake: make(chan struct{}, 1), manual: map[int64]bool{},
-		changed: map[int64]time.Time{}, timers: map[int64]*time.Timer{}, pages: map[pageKey]int{}}
+		changed: map[int64]time.Time{}, timers: map[int64]*time.Timer{}, pages: map[pageKey]int{},
+		presence: map[int64]*presenceState{}}
 }
 
 // Interval is the interval between complete passes of a server without
@@ -291,21 +302,21 @@ func (s *Service) runDue(ctx context.Context) {
 			continue
 		}
 		incr := s.incrementalCapable(sv.ID)
-		quick := false
+		run := s.syncServer
 		if !(manual || s.due(st, incr)) {
-			if !incr || !s.incrementalDue(st) {
+			switch {
+			case incr && s.incrementalDue(st):
+				run = s.syncIncremental
+			case s.presenceDue(st):
+				run = s.checkPresence
+			default:
 				continue
 			}
-			quick = true
 		}
 		s.mu.Lock()
 		s.running = sv.ID
 		s.mu.Unlock()
-		if quick {
-			err = s.syncIncremental(ctx, sv)
-		} else {
-			err = s.syncServer(ctx, sv)
-		}
+		err = run(ctx, sv)
 		s.mu.Lock()
 		s.running = 0
 		s.mu.Unlock()

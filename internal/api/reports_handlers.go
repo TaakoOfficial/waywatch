@@ -2,6 +2,7 @@ package api
 
 import (
 	"bytes"
+	"encoding/base64"
 	"errors"
 	"net/http"
 	"strconv"
@@ -26,7 +27,7 @@ func (s *Server) reportRoutes() []route {
 		{"DELETE", "/api/v1/reports/{id}", "Reports", "Delete a scheduled report and its run history", false, P(auth.PermReportsManage), s.deleteReport},
 		{"POST", "/api/v1/reports/{id}/send", "Reports", "Build and send a report now to its channels (one attempt per channel)", false, P(auth.PermReportsManage), s.sendReport},
 		{"GET", "/api/v1/reports/{id}/runs", "Reports", "Run history, newest first (before, limit)", false, P(auth.PermReportsView), s.listReportRuns},
-		{"GET", "/api/v1/reports/{id}/download", "Reports", "Download a report (?format=html|csv|json; optional run_id regenerates that run's period from current data)", false, P(auth.PermReportsView), s.downloadReport},
+		{"GET", "/api/v1/reports/{id}/download", "Reports", "Download a report (?format=html|png|csv|json; optional run_id regenerates that run's period from current data)", false, P(auth.PermReportsView), s.downloadReport},
 	}
 }
 
@@ -203,7 +204,14 @@ func (s *Server) previewReport(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 	lead, text, fields := reports.RenderSummary(d)
-	return ok(w, map[string]any{"html": html, "text": text, "lead": lead, "fields": fields, "data": d,
+	// Without a picture, chat channels get the text; picture_note says why.
+	picture, pictureNote := "", ""
+	if b, err := reports.RenderPicture(d); err != nil {
+		pictureNote = "No picture: " + err.Error() + ". Chat channels get the text."
+	} else {
+		picture = "data:image/png;base64," + base64.StdEncoding.EncodeToString(b)
+	}
+	return ok(w, map[string]any{"html": html, "picture": picture, "picture_note": pictureNote, "text": text, "lead": lead, "fields": fields, "data": d,
 		"notice": "Built from current data for the period the report would cover if it ran now; nothing was sent."})
 }
 
@@ -249,8 +257,8 @@ func (s *Server) downloadReport(w http.ResponseWriter, r *http.Request) error {
 	if format == "" {
 		format = "html"
 	}
-	if format != "html" && format != "csv" && format != "json" {
-		return badRequest("format must be html, csv or json")
+	if format != "html" && format != "png" && format != "csv" && format != "json" {
+		return badRequest("format must be html, png, csv or json")
 	}
 	var run *reports.Run
 	if v := r.URL.Query().Get("run_id"); v != "" {
@@ -279,6 +287,16 @@ func (s *Server) downloadReport(w http.ResponseWriter, r *http.Request) error {
 		// If the file is opened from the API directly, it still cannot run
 		// anything or load remote resources.
 		w.Header().Set("Content-Security-Policy", "sandbox; default-src 'none'; img-src data:; style-src 'unsafe-inline'")
+	case "png":
+		b, err := reports.RenderPicture(d)
+		if errors.Is(err, reports.ErrPictureText) {
+			return badRequest("No picture: " + err.Error() + ". Use HTML instead.")
+		}
+		if err != nil {
+			return err
+		}
+		buf.Write(b)
+		ctype = "image/png"
 	case "csv":
 		if err := reports.RenderCSV(&buf, d); err != nil {
 			return err

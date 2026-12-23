@@ -539,7 +539,7 @@ All HTTP channels use Waywatch's SSRF-safe client (browser push is stricter; see
 | Kind | Settings (secret marked *) | Notes |
 |---|---|---|
 | `discord` | `webhook_url`*, `username`, `avatar_url` | Execute-webhook with `?wait=true` so success is confirmed. https only. |
-| `slack` | `webhook_url`* | Incoming webhook, `{"text": "*title*\nbody"}`, ≤ 4000 characters. https only. |
+| `slack` | `webhook_url`*, `bot_token`, `channel_id` | Incoming webhook, `{"text": "*title*\nbody"}`, ≤ 4000 characters. https only. `bot_token` (`xoxb-…`, scope `files:write`) and `channel_id` (such as `C0123456789`) go together and are only used to upload [report pictures](reports.md#pictures-in-chat), which webhooks cannot carry; the bot must be in the channel. |
 | `teams` | `webhook_url`* | Teams **Workflows** webhook ("Post to a channel when a webhook request is received") with an Adaptive Card 1.4 (`TextBlock` title + body). https only. |
 | `telegram` | `bot_token`*, `chat_id`, `parse_mode` (empty, `HTML`, `MarkdownV2`), `message_thread_id`, `disable_notification`, `disable_link_preview`, `api_base_url` | `sendMessage` with JSON. Text ≤ 4096 characters. Plain text by default. |
 | `email` | `host`, `port` (587), `security` (`starttls` default, `tls`, `none`), `username`, `password`*, `from`, `to` (≤ 20) | Notes below the table. |

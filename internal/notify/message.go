@@ -40,6 +40,12 @@ type Message struct {
 	// Inline lists images that HTML references as "cid:<ContentID>". They
 	// are attached to email as inline parts.
 	Inline []InlineImage
+	// Picture, when set, is shown by the chat channels that can (Discord,
+	// Telegram, Slack with a bot token) instead of the text. If the service
+	// refuses it, the text is sent.
+	Picture *Picture
+	// PictureNote says why there is no picture although one was wanted.
+	PictureNote string
 	// ServerID ties the message to one server (0 = not tied to a server).
 	// In-app notifications are visible to accounts that may see that
 	// server; with 0 they are visible only to accounts with
@@ -78,6 +84,8 @@ type MessageResult struct {
 	Attempts    int    `json:"attempts"`
 	Error       string `json:"error,omitempty"`
 	DeliveryID  int64  `json:"delivery_id,omitempty"`
+	// Note explains a delivery that arrived, but not as intended.
+	Note string `json:"note,omitempty"`
 }
 
 // Message limits.
@@ -95,6 +103,11 @@ func (m *Message) validate() error {
 	}
 	if len(m.HTML) > maxMessageHTML {
 		return fmt.Errorf("message HTML exceeds %d bytes", maxMessageHTML)
+	}
+	if m.Picture != nil {
+		if err := m.Picture.validate(); err != nil {
+			return err
+		}
 	}
 	total := 0
 	for _, im := range m.Inline {
@@ -209,7 +222,8 @@ func (s *Service) DeliverMessage(ctx context.Context, channelID int64, m *Messag
 	}
 	for {
 		res.Attempts++
-		err := s.deliverMessage(ctx, ch.ID, m)
+		note, err := s.deliverMessage(ctx, ch.ID, m)
+		res.Note = note
 		if err == nil {
 			return finish(StatusSent, "", "")
 		}
@@ -237,14 +251,14 @@ func (s *Service) DeliverMessage(ctx context.Context, channelID int64, m *Messag
 	}
 }
 
-// deliverMessage performs one attempt.
-func (s *Service) deliverMessage(ctx context.Context, channelID int64, m *Message) error {
+// deliverMessage performs one attempt. note says why a picture went out as text.
+func (s *Service) deliverMessage(ctx context.Context, channelID int64, m *Message) (note string, err error) {
 	ch, drv, sec, err := s.Store.channelDriver(ctx, channelID)
 	if err != nil {
 		if errors.Is(err, ErrChannelNotFound) {
-			return permanentf("the channel was deleted")
+			return "", permanentf("the channel was deleted")
 		}
-		return permanentf("load channel: %v", err)
+		return "", permanentf("load channel: %v", err)
 	}
 	r := renderMessage(m, drv)
 	if ch.Kind == KindInApp {
@@ -253,21 +267,41 @@ func (s *Service) deliverMessage(ctx context.Context, channelID int64, m *Messag
 		}
 		n, err := s.Store.insertInApp(dbctx(ctx), 0, channelID, r, s.now().UnixMilli())
 		if err != nil {
-			return retryablef(0, "store in-app notification: %v", err)
+			return "", retryablef(0, "store in-app notification: %v", err)
 		}
 		var sid int64
 		if n.ServerID != nil {
 			sid = *n.ServerID
 		}
 		s.hub.Publish(events.Event{Topic: events.TopicNotification, ServerID: sid, Data: n})
-		return nil
+		return "", nil
 	}
 	if ch.Kind == KindBrowserPush && m.InAppText != "" {
 		r.Body = truncateRunes(strings.TrimSpace(m.InAppText), 4000)
 	}
 	sctx, cancel := context.WithTimeout(ctx, s.opts.SendTimeout)
 	defer cancel()
-	err = s.send(sctx, drv, r)
+	ps, canShow := drv.(pictureSender)
+	if canShow {
+		note = m.PictureNote
+	}
+	if canShow && m.Picture != nil {
+		if note = ps.pictureUnavailable(); note == "" {
+			err := cleanError(ps.sendPicture(sctx, s.hc, r, m.Picture), sec)
+			var de *deliveryError
+			if err == nil || (errors.As(err, &de) && de.retryable) {
+				return "", err
+			}
+			// Refused for good: the text still gets through.
+			note = "Sent as text because the picture was refused: " + err.Error()
+			s.log.Warn("send report picture", "channel_id", channelID, "err", err)
+		}
+	}
+	return note, cleanError(s.send(sctx, drv, r), sec)
+}
+
+// cleanError removes secrets and URLs from a driver's error.
+func cleanError(err error, sec map[string]string) error {
 	if err == nil {
 		return nil
 	}

@@ -115,6 +115,9 @@ type Branding struct {
 	// report is built and are sent inline (email) or embedded (previews and
 	// downloads); channels without inline images ignore them.
 	ShowPosters bool `json:"show_posters"`
+	// ChatPicture sends the report as a picture to chat channels that can show
+	// one. Unset means yes, so reports from before the setting get it too.
+	ChatPicture *bool `json:"chat_picture"`
 }
 
 // ChannelRef names a delivery channel without any of its settings.
@@ -336,6 +339,10 @@ func (in *Input) normalize() error {
 	}
 	if in.Branding.Footer, err = cleanText("branding.footer", in.Branding.Footer, maxFooterLen, true); err != nil {
 		return err
+	}
+	if in.Branding.ChatPicture == nil {
+		t := true
+		in.Branding.ChatPicture = &t
 	}
 	if in.ChannelIDs, err = cleanIDs("channel_ids", in.ChannelIDs, maxChannels); err != nil {
 		return err

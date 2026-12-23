@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Regenerates THIRD_PARTY_NOTICES.md: the full license texts of every Go
 # module linked into the waywatch binary, the Go standard library, and the
-# frontend runtime packages bundled into the web interface.
+# frontend runtime packages bundled into the web interface, and embedded fonts.
 # Requires: go, a built frontend/node_modules (pnpm install).
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -46,6 +46,15 @@ emit() { # name version dir
     esc=$(echo "$mod" | sed 's/[A-Z]/!\L&/g')
     emit "$mod" "$ver" "$modcache/$esc@$ver"
   done
+  # The font of report pictures. Its Greek and Cyrillic fallback, the Go font,
+  # is part of golang.org/x/image and covered by that license.
+  echo "## Hanken Grotesk (font)"
+  echo
+  echo '`````'
+  cat internal/reports/assets/fonts/OFL.txt
+  echo
+  echo '`````'
+  echo
   # echarts and its runtime dependencies. With pnpm they sit next to the
   # resolved echarts directory; with a flat layout, in frontend/node_modules.
   echarts=$(cd frontend/node_modules/echarts && pwd -P)

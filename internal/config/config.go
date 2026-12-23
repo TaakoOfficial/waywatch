@@ -48,6 +48,9 @@ type Config struct {
 	// LibraryIncrementalInterval is the time between quick library syncs
 	// (only items changed since the last one); negative turns them off.
 	LibraryIncrementalInterval time.Duration
+	// LibraryRemovalInterval is the time between checks for removed items on
+	// servers read through their own database; negative turns them off.
+	LibraryRemovalInterval time.Duration
 	// DatabaseCacheMB is the memory, in MiB, that the database page caches of
 	// all connections may use together.
 	DatabaseCacheMB int
@@ -124,6 +127,14 @@ func Load(args []string) (*Config, error) {
 			return nil, fmt.Errorf("WAYWATCH_LIBRARY_INCREMENTAL_INTERVAL: %w", err)
 		}
 		c.LibraryIncrementalInterval = d
+	}
+	c.LibraryRemovalInterval = time.Hour
+	if v := os.Getenv("WAYWATCH_LIBRARY_REMOVAL_INTERVAL"); v != "" {
+		d, err := time.ParseDuration(v)
+		if err != nil {
+			return nil, fmt.Errorf("WAYWATCH_LIBRARY_REMOVAL_INTERVAL: %w", err)
+		}
+		c.LibraryRemovalInterval = d
 	}
 
 	fs := flag.NewFlagSet("waywatch", flag.ContinueOnError)
@@ -202,6 +213,9 @@ func Load(args []string) (*Config, error) {
 	}
 	if c.LibraryIncrementalInterval > 0 && c.LibraryIncrementalInterval < time.Minute {
 		return nil, errors.New("library incremental interval must be negative (off) or at least 1m")
+	}
+	if c.LibraryRemovalInterval >= 0 && c.LibraryRemovalInterval < 15*time.Minute {
+		return nil, errors.New("library removal check interval must be negative (off) or at least 15m")
 	}
 	if c.DataDir == "" {
 		return nil, errors.New("data directory must be set")

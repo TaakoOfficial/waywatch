@@ -115,7 +115,8 @@ func run() error {
 	an := analytics.New(db)
 	rollupWorker := rollups.NewWorker(db, log, 0) // keeps the statistics rollups up to date
 	reporter := reports.New(db, an, srvStore, tracker, notifier, log, reports.Options{})
-	librarySvc := library.New(db, srvStore, tracker, hub, log, library.Options{Interval: libraryInterval(cfg), IncrementalInterval: cfg.LibraryIncrementalInterval})
+	librarySvc := library.New(db, srvStore, tracker, hub, log, library.Options{Interval: libraryInterval(cfg), IncrementalInterval: cfg.LibraryIncrementalInterval,
+		RemovalInterval: cfg.LibraryRemovalInterval})
 	tracker.OnLibraryChanged(librarySvc.NotifyLibraryChanged)
 	reporter.UseLibrary(librarySvc)
 	intStore := integrations.NewStore(db, box)

@@ -222,6 +222,18 @@ type IncrementalItemLister interface {
 	SupportsChangedSince() bool
 }
 
+// ItemPresenceChecker is implemented by adapters that can look up many item
+// ids at once in the server's own database. It lets the library sync notice
+// deletions between complete passes.
+type ItemPresenceChecker interface {
+	// SupportsPresence reports whether this server instance can do so.
+	SupportsPresence() bool
+	// PresentItems returns those of ids that LibraryItems would still list. An
+	// error means nothing is known; it must never be reported as absence, and
+	// there is no fallback to another source.
+	PresentItems(ctx context.Context, ids []string) (map[string]bool, error)
+}
+
 // LibraryItemsPage is one page of library items.
 type LibraryItemsPage struct {
 	Items []LibraryItem

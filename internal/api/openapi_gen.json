@@ -5939,6 +5939,12 @@
               "notice": {
                 "type": "string"
               },
+              "picture": {
+                "type": "string"
+              },
+              "picture_note": {
+                "type": "string"
+              },
               "text": {
                 "type": "string"
               }
@@ -13479,6 +13485,9 @@
         "error": {
           "type": "string"
         },
+        "note": {
+          "type": "string"
+        },
         "ok": {
           "type": "boolean"
         },
@@ -14829,6 +14838,12 @@
     },
     "reports.Branding": {
       "properties": {
+        "chat_picture": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
         "footer": {
           "type": "string"
         },

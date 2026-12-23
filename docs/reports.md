@@ -4,7 +4,7 @@ A report is a summary of what happened on your media servers over a calendar
 period: plays, watch time, top titles and users, playback quality, estimated
 bandwidth, server availability and recently added media. Waywatch can send a
 report on a daily, weekly or monthly schedule through your notification
-channels. You can also preview it or download it as HTML, CSV or JSON at any
+channels. You can also preview it or download it as HTML, PNG, CSV or JSON at any
 time.
 
 Reports are managed on the **Reports** page or through the API under
@@ -48,7 +48,7 @@ report is built:
 |---|---|
 | Jellyfin | `GET /Items` sorted by `DateCreated` |
 | Emby | `GET /Items` sorted by `DateCreated` |
-| Plex | `GET /library/all?type=…&sort=addedAt:desc&limit=…`, once each for movies, episodes and tracks |
+| Plex | `GET /library/all?type=â€¦&sort=addedAt:desc&limit=â€¦`, once each for movies, episodes and tracks |
 | Silo | `GET /api/v2/admin/catalog/items` |
 
 - Without library tracking, the section needs the server's **Recently added** capability (see
@@ -93,7 +93,7 @@ servers and period like any other report.
   to 32 KiB are used, and 180 KiB in total, because email clients cope badly
   with anything else. Items without artwork, servers that cannot serve
   images and failed fetches are skipped; they never fail the report.
-  Discord, Slack and the other chat channels do not get posters.
+  Chat channels get them as part of the picture.
 - Newly added items come from [library tracking](library.md) when the server
   has completed a sync, so the first sync never produces a flood of old items.
 
@@ -156,8 +156,9 @@ Reports are sent through the notification channels configured under
 | Channel | Receives |
 |---|---|
 | Email | The full HTML report, plus a plain-text alternative. The logo is attached inline (`cid:`), because many mail clients block `data:` images. |
-| Discord | An embed: the period and servers, then one field per headline figure (plays, top movie and so on). Mentions are disabled. |
-| Slack, Teams, Telegram, Gotify, ntfy | The same summary as text, escaped for the service. |
+| Discord, Telegram | A [picture](#pictures-in-chat) of the report. |
+| Slack | The same picture when the channel has a bot token and a channel ID (see [notifications.md](notifications.md)); otherwise text. |
+| Teams, Gotify, ntfy and others | A short summary as text, escaped for the service. |
 | Generic webhook | The standard notification payload with trigger `scheduled_report`. `data.report` holds the same data as the JSON download. |
 | In-app | For a single-server report, the summary. For a report that covers several servers, only a pointer to the Reports page, because in-app notifications that are not tied to one server are visible to every account with `notifications.view`. |
 
@@ -173,6 +174,29 @@ Reports are sent through the notification channels configured under
 - A run is `sent` when every channel accepted the report, `partial` when some
   did, and `failed` when none did or the report could not be built.
 - Disabled channels are skipped and logged as `suppressed`.
+
+### Pictures in chat
+
+With **Send as a picture to chat channels** (`branding.chat_picture`, on by
+default), Discord, Telegram and Slack show the report as a PNG that looks like
+the email. Waywatch draws it itself; no browser or outside service is involved.
+
+- The picture is a digest. Lists stop at 5 entries (10 when the report has a
+  single section), and the trend is a chart of plays.
+- The text summary is attached as the picture's description for screen readers
+  on Discord and Slack.
+- Posters are included when **Show posters** is on.
+- Text is sent instead when pictures are turned off, when the service refuses
+  the picture, or when a listed title or name uses a script the built-in fonts
+  cannot draw. They cover Latin, Greek and Cyrillic, but not Chinese, Japanese,
+  Korean, Arabic, Hebrew, Thai or Indic scripts. Emoji are left out. The run
+  history says why a report went out as text.
+- Discord as text is an embed: the period and servers, then one field per
+  headline figure. Mentions are disabled either way.
+
+> [!warning] Unverified
+> Sending pictures is tested against imitations of the Discord, Telegram and
+> Slack APIs built from their documentation, not against the live services.
 
 ### Branding
 
@@ -191,7 +215,7 @@ from the network.
   cover if it ran now. Nothing is sent. The Reports page shows the HTML in a
   sandboxed frame (no scripts, no same-origin access) next to the chat
   summary.
-- **Download** is available as HTML, CSV or JSON, for the current period or for
+- **Download** is available as HTML, PNG, CSV or JSON, for the current period or for
   any run in the history (`run_id`). A download for a past run rebuilds that
   run's period from the data Waywatch has now. It can differ from what was sent
   if history was deleted or imported since.

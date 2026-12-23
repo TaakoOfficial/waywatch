@@ -370,7 +370,7 @@ func (d *Data) viewSection(s Section, mode LogoMode) (viewSection, bool) {
 			} else if sv.Partial {
 				vs.Paras = append(vs.Paras, sv.ServerName+": only the newest "+strconv.Itoa(recentFetchLimit)+" items were checked; more may have been added in this period.")
 			} else if len(sv.Movies) < sv.MovieCount || len(sv.Other) < sv.OtherCount || len(sv.Shows) < sv.SeriesCount {
-				vs.Paras = append(vs.Paras, fmt.Sprintf("%s: %d items were added; the newest %d movies, series and other items are listed.", sv.ServerName, sv.Total, maxRecentListed))
+				vs.Paras = append(vs.Paras, fmt.Sprintf("%s: %d items were added; the newest %d movies, series and other items"+listedSuffix, sv.ServerName, sv.Total, maxRecentListed))
 			}
 		}
 	default:
@@ -378,6 +378,10 @@ func (d *Data) viewSection(s Section, mode LogoMode) (viewSection, bool) {
 	}
 	return vs, true
 }
+
+// listedSuffix ends the note about capped lists; the picture, which lists
+// fewer items, leaves that note out.
+const listedSuffix = " are listed."
 
 func bucketHeading(b string) string {
 	if b == "hour" {

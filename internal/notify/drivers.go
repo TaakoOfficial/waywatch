@@ -86,6 +86,14 @@ func (d *discordDriver) payload(r *Rendered) any {
 }
 
 func (d *discordDriver) send(ctx context.Context, hc *http.Client, r *Rendered) error {
+	b, err := json.Marshal(d.payload(r))
+	if err != nil {
+		return permanentf("discord: encode payload: %v", err)
+	}
+	return d.post(ctx, hc, "application/json", b)
+}
+
+func (d *discordDriver) post(ctx context.Context, hc *http.Client, contentType string, b []byte) error {
 	u, err := validateURL("webhook_url", d.url, false)
 	if err != nil {
 		return permanentf("discord: %v", err)
@@ -94,7 +102,7 @@ func (d *discordDriver) send(ctx context.Context, hc *http.Client, r *Rendered) 
 	q := u.Query()
 	q.Set("wait", "true")
 	u.RawQuery = q.Encode()
-	resp, err := postJSON(ctx, hc, "discord", u.String(), nil, d.payload(r))
+	resp, err := postRaw(ctx, hc, "discord", u.String(), nil, contentType, b)
 	if err != nil {
 		return err
 	}
@@ -118,19 +126,38 @@ func (d *discordDriver) send(ctx context.Context, hc *http.Client, r *Rendered) 
 // Slack incoming webhooks: https://docs.slack.dev/messaging/sending-messages-using-incoming-webhooks/
 var slackSpec = &kindSpec{
 	info: KindInfo{Kind: KindSlack, Name: "Slack", Available: true,
-		Docs: "Create a Slack app with Incoming Webhooks enabled and add a webhook to a channel.",
+		Docs: "Create a Slack app with Incoming Webhooks enabled and add a webhook to a channel. To get reports as pictures, also give the app's bot the files:write scope, invite it to the channel and fill in the bot token and channel ID.",
 		Fields: []FieldSpec{
 			{Key: "webhook_url", Type: "string", Required: true, Secret: true, Description: "Slack incoming webhook URL (https://hooks.slack.com/services/...)"},
+			{Key: "bot_token", Type: "string", Secret: true, Description: "Bot token (xoxb-...) with the files:write scope. Only needed to send reports as pictures."},
+			{Key: "channel_id", Type: "string", Description: "Channel ID (for example C0123456789, at the bottom of the channel's details) that pictures go to. The bot must be in it."},
 		}},
 	build: func(cfg json.RawMessage, sec map[string]string) (driver, error) {
-		var empty struct{}
-		return &slackDriver{url: sec["webhook_url"]}, strictDecode(cfg, &empty)
+		d := &slackDriver{url: sec["webhook_url"], token: strings.TrimSpace(sec["bot_token"])}
+		return d, strictDecode(cfg, &d.cfg)
 	},
 }
 
-type slackDriver struct{ url string }
+type slackDriver struct {
+	cfg struct {
+		ChannelID string `json:"channel_id,omitempty"`
+	}
+	url, token string
+}
 
 func (d *slackDriver) validate() error {
+	d.cfg.ChannelID = strings.TrimSpace(d.cfg.ChannelID)
+	if (d.token == "") != (d.cfg.ChannelID == "") {
+		return errors.New("pictures need both a bot token and a channel ID")
+	}
+	if d.token != "" {
+		if !strings.HasPrefix(d.token, "xoxb-") || strings.ContainsAny(d.token, " \t\r\n") {
+			return errors.New("bot_token must be a bot token that starts with xoxb-")
+		}
+		if !slackChannelID.MatchString(d.cfg.ChannelID) {
+			return errors.New("channel_id must be the channel's ID, such as C0123456789, not its name")
+		}
+	}
 	_, err := validateURL("webhook_url", d.url, true)
 	return err
 }
@@ -311,11 +338,19 @@ func (d *telegramDriver) payload(r *Rendered) any {
 }
 
 func (d *telegramDriver) send(ctx context.Context, hc *http.Client, r *Rendered) error {
+	b, err := json.Marshal(d.payload(r))
+	if err != nil {
+		return permanentf("telegram: encode payload: %v", err)
+	}
+	return d.call(ctx, hc, "sendMessage", "application/json", b)
+}
+
+func (d *telegramDriver) call(ctx context.Context, hc *http.Client, method, contentType string, b []byte) error {
 	base := strings.TrimRight(d.cfg.APIBaseURL, "/")
 	if base == "" {
 		base = "https://api.telegram.org"
 	}
-	resp, err := postJSON(ctx, hc, "telegram", base+"/bot"+strings.TrimSpace(d.token)+"/sendMessage", nil, d.payload(r))
+	resp, err := postRaw(ctx, hc, "telegram", base+"/bot"+strings.TrimSpace(d.token)+"/"+method, nil, contentType, b)
 	if err != nil {
 		return err
 	}

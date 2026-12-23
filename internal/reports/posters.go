@@ -113,6 +113,10 @@ func (d *Data) posterSrc(serverID int64, imageID string, mode LogoMode) template
 	if mode == LogoCID {
 		return template.URL("cid:" + p.cid)
 	}
+	return p.dataURI()
+}
+
+func (p *poster) dataURI() template.URL {
 	return template.URL("data:" + p.ContentType + ";base64," + base64.StdEncoding.EncodeToString(p.Data))
 }
 

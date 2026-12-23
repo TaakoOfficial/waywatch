@@ -7,6 +7,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"math"
 	"strings"
 	"time"
 
@@ -405,20 +406,8 @@ func (s *Service) finishPass(ctx context.Context, serverID int64, st *SyncState)
 				ids = append(ids, id)
 			}
 			rows.Close()
-			for _, id := range ids {
-				if baseline {
-					if _, err := tx.ExecContext(ctx, `INSERT INTO library_item_events(server_id,item_id,ts,kind,library_remote_id,item_type,title,
-						parent_title,season_number,episode_number,year) SELECT server_id,id,?,'removed',library_remote_id,item_type,title,parent_title,
-						season_number,episode_number,year FROM library_items WHERE id=?`, now, id); err != nil {
-						return err
-					}
-				}
-				if _, err := tx.ExecContext(ctx, `UPDATE library_items SET removed_at=? WHERE id=?`, now, id); err != nil {
-					return err
-				}
-			}
 			n = int64(len(ids))
-			return nil
+			return markRemoved(ctx, tx, ids, math.MaxInt64, now, baseline)
 		})
 		if err != nil {
 			return nil, err
