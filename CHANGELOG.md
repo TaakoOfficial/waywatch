@@ -5,6 +5,12 @@ All notable changes are documented here. The project follows
 
 ## [Unreleased]
 
+## [0.1.0-beta.26] - 2026-12-23
+
+### Fixed
+
+- Pausing an Emby stream that is being transcoded no longer empties the Delivered column on its card when Emby stops sending those details. The last values Emby reported stay, marked "last reported", for up to 30 minutes or until the stream resumes or changes. Bandwidth figures and alert rules use them too while the stream is paused. If Emby never sent the details, the card says so. Thanks to Pukabyte (#26).
+
 ## [0.1.0-beta.25] - 2026-12-23
 
 ### Added
