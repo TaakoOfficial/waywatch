@@ -22,7 +22,12 @@ const wsOp = "websocket"
 //
 // It dials {base}/embywebsocket?api_key=..&deviceId=.. (the path Emby's own
 // Kodi add-on uses) through cfg.HTTP so Waywatch's network policy applies,
-// subscribes with {"MessageType":"SessionsStart","Data":"0,2000"} and maps:
+// subscribes with {"MessageType":"SessionsStart","Data":"0,5000"} and maps:
+//
+// The second number throttles pushes caused by routine activity, in
+// milliseconds; starts and stops are pushed at once. Building the list costs
+// the server more with every open session, so it is not asked for more often
+// than it is useful.
 //
 //   - "Sessions" -> EventSessionsChanged carrying the mapped session list.
 //     The first one also emits EventConnected (once). EventConnected is
@@ -50,7 +55,7 @@ func (p *Provider) Stream(ctx context.Context, emit func(providers.Event)) error
 	defer conn.CloseNow()
 	conn.SetReadLimit(httpx.MaxBody)
 
-	sub, _ := json.Marshal(wsMessage{MessageType: "SessionsStart", Data: json.RawMessage(`"0,2000"`)})
+	sub, _ := json.Marshal(wsMessage{MessageType: "SessionsStart", Data: json.RawMessage(`"0,5000"`)})
 	if err := conn.Write(ctx, websocket.MessageText, sub); err != nil {
 		return p.streamError(ctx, err, nil)
 	}

@@ -235,6 +235,8 @@ export interface LiveSession {
 	item: MediaItem;
 	state: PlayState;
 	position_ms: number;
+	/** When the server last received position_ms from the player, if known. */
+	position_at?: string;
 	method: PlayMethod;
 	source: StreamInfo;
 	output?: StreamInfo;

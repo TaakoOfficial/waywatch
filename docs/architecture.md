@@ -50,9 +50,14 @@ e2e/                    Playwright browser tests and the fake Jellyfin test fixt
 1. A **tracker worker** per enabled server loads the stored configuration,
    decrypts the API key, builds the adapter and restores plays that were
    active at the last shutdown.
-2. It polls `Sessions()` — every 10 s while something plays, 30 s when idle,
-   60 s when idle but a push channel is connected. Push events (where the
-   server has them) trigger an immediate poll. Failures back off exponentially
+2. It fetches `Sessions()` — every 10 s while something plays, 30 s when idle,
+   60 s when idle but a push channel is connected. Where the server pushes
+   events, they replace most fetches while something plays: Emby and Jellyfin
+   push whole lists; Plex and Silo events are applied to the adapter's copy of
+   the list (`SessionCache`), which is then fetched every 60 s (Plex) or 30 s
+   (Silo, which does not push positions) and when an event cannot be applied.
+   Fetches caused by events keep a gap of 20 times the last fetch's duration
+   (0.75 to 10 s). Failures back off exponentially
    with jitter (cap 2 min) and honour `Retry-After`. A global semaphore bounds
    concurrent outbound requests.
 3. Each snapshot goes through the **state machine**, which returns changes.

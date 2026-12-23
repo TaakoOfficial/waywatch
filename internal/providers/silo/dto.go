@@ -82,6 +82,16 @@ type playbackSession struct {
 	SourceAudioChannels *int             `json:"source_audio_channels"`
 	AdaptationReasons   []string         `json:"adaptation_reasons,omitempty"`
 	Subtitle            *sessionSubtitle `json:"subtitle"`
+	LifecycleSeq        int64            `json:"lifecycle_seq"`
+}
+
+// lifecycleEvent is the data of a session.* event. Session is the full row on
+// start, pause and resume; a stop carries none.
+type lifecycleEvent struct {
+	SessionID string           `json:"session_id"`
+	Seq       int64            `json:"seq"`
+	State     string           `json:"state"`
+	Session   *playbackSession `json:"session"`
 }
 
 type sessionCollection struct {

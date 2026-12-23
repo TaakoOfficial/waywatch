@@ -97,7 +97,7 @@ func (p *Provider) DetectCapabilities(ctx context.Context) (providers.Capabiliti
 	case root.MediaContainer.EventStream != nil && !bool(*root.MediaContainer.EventStream):
 		caps[providers.CapRealtimeEvents] = unavailable("This server reports that its event stream is off; sessions are polled.")
 	default:
-		caps[providers.CapRealtimeEvents] = providers.CapabilityStatus{Support: providers.SupportNative, Note: "WebSocket notifications wake the poller on playback changes. The message format is community-documented only; positions are still polled."}
+		caps[providers.CapRealtimeEvents] = providers.CapabilityStatus{Support: providers.SupportNative, Note: "Playback changes, positions and transcode progress are pushed over a WebSocket. The message format is community-documented only, so the session list is still read about once a minute and when something starts or stops."}
 	}
 
 	r, err = p.probe(ctx, "/library/sections/all", nil, nil)

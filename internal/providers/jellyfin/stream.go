@@ -36,7 +36,9 @@ type wsInbound struct {
 // Behavior that follows the server (research §6):
 //   - Auth is the same Authorization header as REST; the key is never put in
 //     the URL.
-//   - SessionsStart "0,1500" subscribes. The server sends no snapshot on
+//   - SessionsStart "0,5000" subscribes. The second number only throttles
+//     pushes caused by routine activity; starts and stops are pushed at once
+//     and nothing between two pushes is lost. The server sends no snapshot on
 //     subscribe, so EventConnected is emitted first and the consumer should
 //     fetch Sessions(); every later "Sessions" push becomes
 //     EventSessionsChanged carrying the full mapped list (filtered exactly
@@ -77,7 +79,7 @@ func (p *Provider) Stream(ctx context.Context, emit func(providers.Event)) error
 	defer conn.CloseNow()
 	conn.SetReadLimit(httpx.MaxBody)
 
-	if err := writeWS(ctx, conn, wsOutbound{MessageType: "SessionsStart", Data: "0,1500"}); err != nil {
+	if err := writeWS(ctx, conn, wsOutbound{MessageType: "SessionsStart", Data: "0,5000"}); err != nil {
 		return wsErr(ctx, op, err)
 	}
 	emit(providers.Event{Kind: providers.EventConnected, At: time.Now()})

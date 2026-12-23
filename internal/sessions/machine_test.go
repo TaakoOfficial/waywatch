@@ -9,12 +9,12 @@ import (
 
 var t0 = time.Date(2026, 12, 1, 20, 0, 0, 0, time.UTC)
 
-const min = int64(60_000)
+const minuteMS = int64(60_000)
 
 func sess(id, item string, posMS int64, state providers.PlayState) providers.Session {
 	return providers.Session{
 		ID: id, UserID: "u1", UserName: "alice", DeviceID: "dev1", DeviceName: "TV", Client: "Jellyfin Web",
-		Item:       providers.MediaItem{ID: item, Type: providers.ItemMovie, Title: "Film " + item, DurationMS: 100 * min},
+		Item:       providers.MediaItem{ID: item, Type: providers.ItemMovie, Title: "Film " + item, DurationMS: 100 * minuteMS},
 		State:      state,
 		PositionMS: posMS,
 		Method:     providers.MethodDirectPlay,
@@ -100,11 +100,11 @@ func TestPausedTimeNotWatched(t *testing.T) {
 func TestForwardSeekNotCounted(t *testing.T) {
 	m := NewMachine(1, DefaultConfig())
 	m.Observe(at(0), []providers.Session{sess("s", "a", 0, providers.StatePlaying)})
-	c := only(t, m.Observe(at(10), []providers.Session{sess("s", "a", 40*min, providers.StatePlaying)}), ChangeUpdated)
+	c := only(t, m.Observe(at(10), []providers.Session{sess("s", "a", 40*minuteMS, providers.StatePlaying)}), ChangeUpdated)
 	if !hasEvent(c, EvSeek) || c.Play.WatchedMS != 0 || c.Play.SeekCount != 1 {
 		t.Fatalf("seek not detected: watched=%d seeks=%d", c.Play.WatchedMS, c.Play.SeekCount)
 	}
-	c = only(t, m.Observe(at(20), []providers.Session{sess("s", "a", 40*min+10_000, providers.StatePlaying)}), ChangeUpdated)
+	c = only(t, m.Observe(at(20), []providers.Session{sess("s", "a", 40*minuteMS+10_000, providers.StatePlaying)}), ChangeUpdated)
 	if c.Play.WatchedMS != 10_000 {
 		t.Fatalf("watched=%d", c.Play.WatchedMS)
 	}
@@ -112,20 +112,20 @@ func TestForwardSeekNotCounted(t *testing.T) {
 
 func TestBackwardSeekNotCounted(t *testing.T) {
 	m := NewMachine(1, DefaultConfig())
-	m.Observe(at(0), []providers.Session{sess("s", "a", 10*min, providers.StatePlaying)})
-	c := only(t, m.Observe(at(10), []providers.Session{sess("s", "a", 2*min, providers.StatePlaying)}), ChangeUpdated)
+	m.Observe(at(0), []providers.Session{sess("s", "a", 10*minuteMS, providers.StatePlaying)})
+	c := only(t, m.Observe(at(10), []providers.Session{sess("s", "a", 2*minuteMS, providers.StatePlaying)}), ChangeUpdated)
 	if !hasEvent(c, EvSeek) || c.Play.WatchedMS != 0 {
 		t.Fatal("backward seek mishandled")
 	}
-	if c.Play.MaxPositionMS != 10*min || c.Play.LastPositionMS != 2*min {
+	if c.Play.MaxPositionMS != 10*minuteMS || c.Play.LastPositionMS != 2*minuteMS {
 		t.Fatal("positions wrong")
 	}
 }
 
 func TestCompletedThreshold(t *testing.T) {
 	m := NewMachine(1, DefaultConfig())
-	m.Observe(at(0), []providers.Session{sess("s", "a", 89*min, providers.StatePlaying)})
-	m.Observe(at(60), []providers.Session{sess("s", "a", 90*min, providers.StatePlaying)})
+	m.Observe(at(0), []providers.Session{sess("s", "a", 89*minuteMS, providers.StatePlaying)})
+	m.Observe(at(60), []providers.Session{sess("s", "a", 90*minuteMS, providers.StatePlaying)})
 	c := only(t, m.Observe(at(70), nil), ChangeEnded)
 	if c.Play.Outcome != OutcomeCompleted {
 		t.Fatalf("outcome=%s", c.Play.Outcome)
@@ -134,7 +134,7 @@ func TestCompletedThreshold(t *testing.T) {
 
 func TestItemChangeInSameSessionEndsAndStarts(t *testing.T) {
 	m := NewMachine(1, DefaultConfig())
-	m.Observe(at(0), []providers.Session{sess("s", "ep1", 99*min, providers.StatePlaying)})
+	m.Observe(at(0), []providers.Session{sess("s", "ep1", 99*minuteMS, providers.StatePlaying)})
 	chs := m.Observe(at(10), []providers.Session{sess("s", "ep2", 0, providers.StatePlaying)})
 	if len(chs) != 2 {
 		t.Fatalf("changes=%v", kinds(chs))

@@ -234,7 +234,7 @@ func TestSourceCacheBounded(t *testing.T) {
 		p.srcCache[itoa(i)] = sourceEntry{at: p.now()}
 	}
 	p.srcMu.Unlock()
-	if m := p.sourceMedia(context.Background(), "4001"); len(m) != 2 {
+	if m, _ := p.sourceMedia(context.Background(), "4001", sourceTTL); len(m) != 2 {
 		t.Fatalf("media = %d", len(m))
 	}
 	if len(p.srcCache) > maxSourceCache {

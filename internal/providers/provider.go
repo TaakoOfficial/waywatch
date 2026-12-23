@@ -305,6 +305,18 @@ type EventStreamer interface {
 	Stream(ctx context.Context, emit func(Event)) error
 }
 
+// SessionCache is implemented by event streamers whose events describe single
+// sessions. The provider applies them to the list its last Sessions call
+// returned, so following playback does not need a request per event.
+type SessionCache interface {
+	// CachedSessions returns the current list. ok is false before the first
+	// successful Sessions call. Sessions without news keep their PositionAt.
+	CachedSessions() (list []Session, ok bool)
+	// PushesPositions reports whether events carry playback positions. When
+	// they do not, the list still has to be fetched to see progress.
+	PushesPositions() bool
+}
+
 // HistoryImporter reads historical plays stored by the server itself or a
 // server plugin (for example Playback Reporting). Rows that cannot be
 // interpreted are reported through opts.RowError and skipped; emit errors
@@ -502,7 +514,10 @@ type Event struct {
 	Kind     EventKind
 	Sessions []Session
 	Complete bool
-	At       time.Time
+	// Cached means the event was applied to the provider's own copy of the
+	// session list: read it with SessionCache instead of asking the server.
+	Cached bool
+	At     time.Time
 }
 
 // HistoricalPlay is one play read from an external store for import. Every

@@ -46,6 +46,9 @@ type Provider struct {
 
 	srcMu    sync.Mutex
 	srcCache map[string]sourceEntry // ratingKey -> source media, for transcodes
+
+	live       liveSessions
+	flushEvery time.Duration // how often position reports are passed on
 }
 
 var (
@@ -55,6 +58,7 @@ var (
 	_ providers.RecentlyAddedLister = (*Provider)(nil)
 	_ providers.ImageFetcher        = (*Provider)(nil)
 	_ providers.EventStreamer       = (*Provider)(nil)
+	_ providers.SessionCache        = (*Provider)(nil)
 	_ providers.HistoryImporter     = (*Provider)(nil)
 	_ providers.LibraryItemLister   = (*Provider)(nil)
 	_ providers.UserLister          = (*Provider)(nil)
@@ -92,6 +96,8 @@ func New(cfg providers.Config) (providers.Provider, error) {
 		pub:      &httpx.Client{HTTP: cfg.HTTP, BaseURL: base, UserAgent: ua, Auth: ident, Observer: cfg.Observer},
 		now:      time.Now,
 		srcCache: map[string]sourceEntry{},
+
+		flushEvery: 10 * time.Second,
 	}
 	return p, nil
 }

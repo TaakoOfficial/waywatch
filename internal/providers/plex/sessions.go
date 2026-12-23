@@ -10,22 +10,37 @@ import (
 )
 
 const (
-	sourceTTL      = 10 * time.Minute
-	maxSourceCache = 500
+	// An item's own media rarely changes while it plays, and a session whose
+	// media is not in a cached answer older than sourceRetry asks again.
+	sourceTTL      = 6 * time.Hour
+	sourceRetry    = 10 * time.Minute
+	sourceFailTTL  = time.Minute
+	maxSourceCache = 2000
 )
 
 type sourceEntry struct {
-	at    time.Time
-	media []mediaDTO
+	at     time.Time
+	media  []mediaDTO
+	failed bool
+}
+
+func (e sourceEntry) fresh(now time.Time) bool {
+	if e.failed {
+		return now.Sub(e.at) < sourceFailTTL
+	}
+	return now.Sub(e.at) < sourceTTL
 }
 
 // Sessions lists current playbacks (GET /status/sessions, admin only).
 func (p *Provider) Sessions(ctx context.Context) ([]providers.Session, error) {
 	var mc metadataContainer
+	asked := p.now()
 	if err := p.get(ctx, "/status/sessions", nil, &mc); err != nil {
 		return nil, err
 	}
+	read := p.now()
 	out := make([]providers.Session, 0, len(mc.MediaContainer.Metadata))
+	live := make([]*liveSession, 0, len(mc.MediaContainer.Metadata))
 	for i := range mc.MediaContainer.Metadata {
 		m := &mc.MediaContainer.Metadata[i]
 		s := mapSession(m)
@@ -34,10 +49,8 @@ func (p *Provider) Sessions(ctx context.Context) ([]providers.Session, error) {
 		}
 		if s.Method != providers.MethodDirectPlay && s.Method != providers.MethodUnknown && string(m.RatingKey) != "" {
 			// The session's Media is the delivered output; read the source.
-			if src := p.sourceMedia(ctx, string(m.RatingKey)); src != nil {
-				if med := pickSourceMedia(src, selectedMedia(m)); med != nil {
-					s.Source = streamInfo(med, selectedPart(med))
-				}
+			if med := p.sessionSource(ctx, m); med != nil {
+				s.Source = streamInfo(med, selectedPart(med))
 			}
 			if t := m.TranscodeSession; t != nil {
 				if s.Source.VideoCodec == "" {
@@ -48,37 +61,57 @@ func (p *Provider) Sessions(ctx context.Context) ([]providers.Session, error) {
 				}
 			}
 		}
+		s.PositionAt = read
 		out = append(out, s)
+		live = append(live, newLiveSession(m, s))
 	}
+	p.live.replace(live, asked, read)
 	return out, nil
 }
 
-// sourceMedia returns the Media of an item from GET /library/metadata/{id},
-// cached for sourceTTL. Failures return nil: the source stays unknown.
-func (p *Provider) sourceMedia(ctx context.Context, ratingKey string) []mediaDTO {
+// sessionSource is the library Media a converted session plays.
+func (p *Provider) sessionSource(ctx context.Context, m *metadataDTO) *mediaDTO {
+	src, age := p.sourceMedia(ctx, string(m.RatingKey), sourceTTL)
+	med := pickSourceMedia(src, selectedMedia(m))
+	if med == nil && src != nil && age >= sourceRetry {
+		src, _ = p.sourceMedia(ctx, string(m.RatingKey), sourceRetry) // the file may have been replaced
+		med = pickSourceMedia(src, selectedMedia(m))
+	}
+	return med
+}
+
+// sourceMedia returns the Media of an item from GET /library/metadata/{id}
+// and the age of that answer, reusing one younger than maxAge. Failures return
+// nil and are not repeated for sourceFailTTL: the source stays unknown.
+func (p *Provider) sourceMedia(ctx context.Context, ratingKey string, maxAge time.Duration) ([]mediaDTO, time.Duration) {
 	now := p.now()
 	p.srcMu.Lock()
-	if e, ok := p.srcCache[ratingKey]; ok && now.Sub(e.at) < sourceTTL {
+	if e, ok := p.srcCache[ratingKey]; ok && e.fresh(now) && now.Sub(e.at) < maxAge {
 		p.srcMu.Unlock()
-		return e.media
+		return e.media, now.Sub(e.at)
 	}
 	p.srcMu.Unlock()
 	var mc metadataContainer
+	entry := sourceEntry{at: now}
 	if err := p.get(ctx, "/library/metadata/"+url.PathEscape(ratingKey), nil, &mc); err != nil || len(mc.MediaContainer.Metadata) == 0 {
-		return nil
+		if ctx.Err() != nil {
+			return nil, 0 // our own timeout says nothing about the item
+		}
+		entry.failed = true
+	} else {
+		entry.media = mc.MediaContainer.Metadata[0].Media
 	}
-	media := mc.MediaContainer.Metadata[0].Media
 	p.srcMu.Lock()
 	if len(p.srcCache) >= maxSourceCache {
 		for k, e := range p.srcCache {
-			if now.Sub(e.at) >= sourceTTL || len(p.srcCache) >= maxSourceCache {
+			if !e.fresh(now) || len(p.srcCache) >= maxSourceCache {
 				delete(p.srcCache, k)
 			}
 		}
 	}
-	p.srcCache[ratingKey] = sourceEntry{at: now, media: media}
+	p.srcCache[ratingKey] = entry
 	p.srcMu.Unlock()
-	return media
+	return entry.media, 0
 }
 
 // pickSourceMedia chooses the library Media the session plays: the one with
@@ -294,14 +327,7 @@ func transcodeInfo(part *partDTO, t *transcodeDTO) *providers.TranscodeInfo {
 	vd, ad := streamDecisions(part, t)
 	ti := &providers.TranscodeInfo{VideoDecision: vd, AudioDecision: ad}
 	if t != nil {
-		if t.Speed != nil && *t.Speed > 0 {
-			v := float64(*t.Speed)
-			ti.Speed = &v
-		}
-		if t.Progress != nil && *t.Progress >= 0 {
-			v := float64(*t.Progress)
-			ti.Progress = &v
-		}
+		ti.Speed, ti.Progress = transcodeRate(t)
 		if bool(t.TranscodeHwRequested) || bool(t.TranscodeHwFullPipeline) || t.TranscodeHwEncoding != "" || t.TranscodeHwDecoding != "" {
 			ti.HWAccel = strings.ToLower(firstNonEmpty(t.TranscodeHwEncoding, t.TranscodeHwDecoding))
 		}
@@ -310,6 +336,19 @@ func transcodeInfo(part *partDTO, t *transcodeDTO) *providers.TranscodeInfo {
 		return nil
 	}
 	return ti
+}
+
+// transcodeRate returns the transcoder's speed and progress when reported.
+func transcodeRate(t *transcodeDTO) (speed, progress *float64) {
+	if t.Speed != nil && *t.Speed > 0 {
+		v := float64(*t.Speed)
+		speed = &v
+	}
+	if t.Progress != nil && *t.Progress >= 0 {
+		v := float64(*t.Progress)
+		progress = &v
+	}
+	return speed, progress
 }
 
 func burnIn(part *partDTO, t *transcodeDTO) *bool {

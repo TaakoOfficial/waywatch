@@ -5,6 +5,7 @@ import (
 	"errors"
 	"log/slog"
 	"math/rand/v2"
+	"slices"
 	"sort"
 	"sync"
 	"sync/atomic"
@@ -176,7 +177,8 @@ func (t *Tracker) startWorker(id int64) {
 		return
 	}
 	ctx, cancel := context.WithCancel(t.ctx)
-	w := &worker{t: t, id: id, cancel: cancel, wake: make(chan struct{}, 1), push: make(chan []providers.Session, 1)}
+	w := &worker{t: t, id: id, cancel: cancel, wake: make(chan struct{}, 1),
+		push: make(chan []providers.Session, 1), cached: make(chan struct{}, 1)}
 	t.workers[id] = w
 	t.wg.Add(1)
 	go func() {
@@ -198,20 +200,47 @@ type worker struct {
 	cancel context.CancelFunc
 	wake   chan struct{}
 	push   chan []providers.Session // latest complete list pushed by the server; newest wins
+	cached chan struct{}            // the provider's cached list changed
 
-	srv       *servers.Server
-	prov      providers.Provider // written once by run; other goroutines read it under provMu
-	provMu    sync.RWMutex
-	machine   *Machine
-	realtime  bool
-	failures  int
-	status    string    // last status written; only touched under mu
-	lastFetch time.Time // when the last fetch finished; only the run loop touches it
-	mu        sync.Mutex
+	srv      *servers.Server
+	prov     providers.Provider // written once by run; other goroutines read it under provMu
+	provMu   sync.RWMutex
+	machine  *Machine
+	realtime bool
+	failures int
+	status   string // last status written; only touched under mu
+	mu       sync.Mutex
+
+	// Only the run loop touches these.
+	lastFetch time.Time     // when the last fetch finished
+	fetchTook time.Duration // how long it took
+	fetchDue  time.Time     // when a fetch an event asked for is due; zero for none
+	lastPush  time.Time     // when a pushed or cached list was last applied
+
+	// following is true while events keep the provider's cached list current,
+	// so fetching is only a safety net. Guarded by mu.
+	following bool
 }
 
-// minFetchGap is the shortest time between two event-triggered fetches.
-const minFetchGap = 750 * time.Millisecond
+const (
+	// minFetchGap and maxFetchGap bound the time between two fetches
+	// triggered by events. Between them the gap is fetchShare times the
+	// duration of the last fetch, so a busy server that answers slowly is
+	// asked less often.
+	minFetchGap = 750 * time.Millisecond
+	maxFetchGap = 10 * time.Second
+	fetchShare  = 20
+	// minPushGap is the shortest time between applying two pushed lists.
+	// Servers with many streams push several a second.
+	minPushGap = time.Second
+	// maxFollowGap is the longest time between fetches while something plays.
+	// It stays below Config.GapThreshold.
+	maxFollowGap = time.Minute
+)
+
+func fetchGap(took time.Duration) time.Duration {
+	return min(max(fetchShare*took, minFetchGap), maxFetchGap)
+}
 
 func (w *worker) kick() {
 	select {
@@ -277,6 +306,27 @@ func (w *worker) run(ctx context.Context) {
 	defer inventory.Stop()
 	timer := time.NewTimer(0)
 	defer timer.Stop()
+	// Lists arriving faster than minPushGap wait here; a stopped timer whose
+	// tick was not read is harmless, it applies the newest list once more.
+	pushTimer := time.NewTimer(time.Hour)
+	pushTimer.Stop()
+	defer pushTimer.Stop()
+	var pending []providers.Session // waiting pushed list; nil for the cached one
+	waiting := false
+	arrived := func(sessions []providers.Session) {
+		pending = sessions
+		if !waiting {
+			waiting = true
+			pushTimer.Reset(max(0, minPushGap-time.Since(w.lastPush)))
+		}
+	}
+	fetch := func() time.Duration {
+		if pending != nil { // a whole list older than the one fetched now
+			pending, waiting = nil, false
+			pushTimer.Stop()
+		}
+		return w.poll(ctx)
+	}
 	for {
 		select {
 		case <-ctx.Done():
@@ -291,23 +341,34 @@ func (w *worker) run(ctx context.Context) {
 				default:
 				}
 			}
-			if gap := minFetchGap - time.Since(w.lastFetch); gap > 0 {
+			if gap := fetchGap(w.fetchTook) - time.Since(w.lastFetch); gap > 0 {
 				timer.Reset(gap) // a burst of events becomes one fetch
+				w.fetchDue = time.Now().Add(gap)
 			} else {
-				timer.Reset(w.poll(ctx))
+				timer.Reset(fetch())
 			}
 		case sessions := <-w.push:
 			// The server already sent its full session list; use it instead
 			// of fetching the same list again.
+			arrived(sessions)
+		case <-w.cached:
+			arrived(nil)
+		case <-pushTimer.C:
+			waiting = false
+			d, ok := w.applyPushed(ctx, pending)
+			pending = nil
+			if !ok {
+				continue
+			}
 			if !timer.Stop() {
 				select {
 				case <-timer.C:
 				default:
 				}
 			}
-			timer.Reset(w.apply(ctx, time.Now(), sessions, nil, true))
+			timer.Reset(d)
 		case <-timer.C:
-			timer.Reset(w.poll(ctx))
+			timer.Reset(fetch())
 		}
 	}
 }
@@ -359,16 +420,64 @@ func (w *worker) poll(ctx context.Context) time.Duration {
 	if !w.acquire(ctx) {
 		return time.Second
 	}
+	w.fetchDue = time.Time{}
 	start := time.Now()
 	cctx, cancel := context.WithTimeout(ctx, 20*time.Second)
 	sessions, err := w.prov.Sessions(cctx)
 	cancel()
 	w.release()
 	w.lastFetch = time.Now()
+	w.fetchTook = w.lastFetch.Sub(start)
 	if ctx.Err() != nil {
 		return time.Second
 	}
 	return w.apply(ctx, start, sessions, err, false)
+}
+
+// applyPushed applies a list the server pushed, or the provider's cached list
+// when sessions is nil, and returns the delay until the next fetch.
+func (w *worker) applyPushed(ctx context.Context, sessions []providers.Session) (time.Duration, bool) {
+	c, isCache := w.prov.(providers.SessionCache)
+	fromCache := sessions == nil
+	if fromCache {
+		var ok bool
+		if !isCache {
+			return 0, false
+		}
+		if sessions, ok = c.CachedSessions(); !ok {
+			return 0, false
+		}
+		w.mu.Lock()
+		failing := w.failures > 0
+		w.mu.Unlock()
+		if failing {
+			return 0, false // the server does not answer; wait for a fetch
+		}
+	}
+	w.lastPush = time.Now()
+	d := w.apply(ctx, w.lastPush, sessions, nil, true)
+	if !fromCache {
+		return d, true
+	}
+	// Unlike a complete list from the server, the cached one can miss
+	// something, so it never postpones the next fetch indefinitely.
+	next := w.lastFetch.Add(w.followGap())
+	if c.PushesPositions() {
+		next = w.lastFetch.Add(max(w.t.interval, min(6*w.t.interval, maxFollowGap)))
+		if quiet := time.Now().Add(w.followGap()); quiet.Before(next) {
+			next = quiet // the position reports may have stopped
+		}
+	}
+	if !w.fetchDue.IsZero() && w.fetchDue.Before(next) {
+		next = w.fetchDue // an event already asked for a fetch
+	}
+	return max(0, time.Until(next)), true
+}
+
+// followGap is the time between fetches while something plays and events
+// report changes, but not (or not lately) positions.
+func (w *worker) followGap() time.Duration {
+	return max(w.t.interval, min(3*w.t.interval, maxFollowGap))
 }
 
 // apply feeds one observation (a fetched list, a fetch error, or a list the
@@ -410,6 +519,11 @@ func (w *worker) apply(ctx context.Context, start time.Time, sessions []provider
 		}
 	}
 	changes := w.machine.Observe(now, sessions)
+	if pushed {
+		// One event must not rewrite the row of every other stream; the next
+		// fetch or report stores them.
+		changes = slices.DeleteFunc(changes, func(c Change) bool { return c.Quiet })
+	}
 	if aerr := w.t.store.Apply(ctx, w.id, changes); aerr != nil {
 		log.Error("persist plays", "err", aerr)
 	}
@@ -447,6 +561,9 @@ func (w *worker) apply(ctx context.Context, start time.Time, sessions []provider
 		return 6 * w.t.interval
 	}
 	if len(w.machine.active) > 0 {
+		if w.realtime && w.following {
+			return w.followGap()
+		}
 		return w.t.interval
 	}
 	if w.realtime {
@@ -510,6 +627,7 @@ func (w *worker) flush() {
 
 func (w *worker) streamLoop(ctx context.Context, es providers.EventStreamer) {
 	attempt := 0
+	_, isCache := w.prov.(providers.SessionCache)
 	for ctx.Err() == nil {
 		connectedAt := time.Now()
 		err := es.Stream(ctx, func(e providers.Event) {
@@ -519,10 +637,22 @@ func (w *worker) streamLoop(ctx context.Context, es providers.EventStreamer) {
 				w.realtime = true
 				w.mu.Unlock()
 				attempt = 0
+				if isCache {
+					w.kick() // changes made while disconnected were not sent
+				}
 			case providers.EventSessionsChanged, providers.EventPlaybackStarted, providers.EventPlaybackStopped:
-				if e.Kind == providers.EventSessionsChanged && e.Complete {
+				switch {
+				case e.Kind == providers.EventSessionsChanged && e.Complete:
 					w.pushSessions(e.Sessions)
-				} else {
+				case e.Cached:
+					w.mu.Lock()
+					w.following = true
+					w.mu.Unlock()
+					select {
+					case w.cached <- struct{}{}:
+					default:
+					}
+				default:
 					w.kick()
 				}
 			case providers.EventLibraryChanged:
@@ -535,10 +665,14 @@ func (w *worker) streamLoop(ctx context.Context, es providers.EventStreamer) {
 			}
 		})
 		w.mu.Lock()
-		w.realtime = false
+		followed := w.following
+		w.realtime, w.following = false, false
 		w.mu.Unlock()
 		if ctx.Err() != nil {
 			return
+		}
+		if followed {
+			w.kick() // back to polling at the base rate
 		}
 		if time.Since(connectedAt) > time.Minute {
 			attempt = 0

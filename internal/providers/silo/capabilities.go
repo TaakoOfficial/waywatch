@@ -109,7 +109,7 @@ func (p *Provider) DetectCapabilities(ctx context.Context) (providers.Capabiliti
 		if r == probeOK && (!ec.Allowed || !slices.Contains(ec.Channels, "sessions")) {
 			r = probeForbidden
 		}
-		caps[providers.CapRealtimeEvents] = status(r, "Session start, pause, resume and stop are pushed; positions are still polled. Delivery is at most once.", "The sessions event channel requires the admin:monitor:read scope on an administrator's API key.")
+		caps[providers.CapRealtimeEvents] = status(r, "Session start, pause, resume and stop are pushed; positions are read every 30 seconds. Delivery is at most once.", "The sessions event channel requires the admin:monitor:read scope on an administrator's API key.")
 	}
 
 	// Session control.
