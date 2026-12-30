@@ -356,6 +356,11 @@ func (s *Service) runDue(ctx context.Context) {
 		s.mu.Unlock()
 		if errors.Is(err, errYield) {
 			yielded = true
+			if manual { // still a manual run in its next turn, so a closed window does not stop it
+				s.mu.Lock()
+				s.manual[sv.ID] = true
+				s.mu.Unlock()
+			}
 			continue
 		}
 		if err != nil && ctx.Err() == nil && !errors.Is(err, errWindow) {
@@ -718,7 +723,7 @@ func (s *Service) syncLibrary(ctx context.Context, sv *servers.Server, lister pr
 			select {
 			case <-ctx.Done():
 				return ctx.Err()
-			case <-time.After(min(max(s.opts.PageDelay, 2*took), maxPageDelay)):
+			case <-time.After(max(s.opts.PageDelay, min(2*took, maxPageDelay))):
 			}
 		}
 	}

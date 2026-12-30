@@ -464,6 +464,34 @@ func TestDisablingStopsAPassInProgress(t *testing.T) {
 	}
 }
 
+func TestManualPassRunsToTheEndOutsideTheWindow(t *testing.T) {
+	h := newHarness(t)
+	long := make([]providers.LibraryItem, 21) // two per page, so the pass needs a second turn
+	for i := range long {
+		long[i] = movie(fmt.Sprintf("long-%d", i), "Long", 2000, 1)
+	}
+	h.fake.set("movies", long...)
+	h.svc.opts.Window, _ = ParseWindow("02:00-06:00") // the harness clock says 12:00
+
+	h.svc.runDue(h.ctx)
+	if h.fake.calls != 0 {
+		t.Fatalf("a scheduled pass read %d pages outside its window", h.fake.calls)
+	}
+	h.svc.RunNow(h.id)
+	h.svc.runDue(h.ctx)
+	h.svc.runDue(h.ctx)
+	if st := h.state(); st.Running || st.CompletePasses != 1 || st.ItemsSeen != int64(len(long)) {
+		t.Fatalf("the manual pass stopped half way: %+v", st)
+	}
+
+	// The manual run does not leave the window open for scheduled passes.
+	h.now = h.now.Add(48 * time.Hour)
+	h.svc.runDue(h.ctx)
+	if st := h.state(); st.Running || st.CompletePasses != 1 {
+		t.Fatalf("a scheduled pass started outside its window: %+v", st)
+	}
+}
+
 func TestLongPassYieldsToOtherDueServersAndResumes(t *testing.T) {
 	h := newHarness(t)
 	long := make([]providers.LibraryItem, 21)
