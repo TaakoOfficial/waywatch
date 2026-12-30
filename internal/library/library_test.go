@@ -747,12 +747,12 @@ func TestDueIntervals(t *testing.T) {
 	if !h.svc.due(st, true) {
 		t.Fatal("explicit interval ignored")
 	}
-	if h.svc.pageSize(true) != 2 {
+	if h.svc.pageSize() != 2 {
 		t.Fatal("explicit page size must win")
 	}
 	h.svc.opts.PageSize = 0
-	if h.svc.pageSize(true) != 200 || h.svc.pageSize(false) != 100 {
-		t.Fatal("default page sizes")
+	if h.svc.pageSize() != 200 {
+		t.Fatal("default page size")
 	}
 	h.svc.opts.IncrementalInterval = -1
 	base := now

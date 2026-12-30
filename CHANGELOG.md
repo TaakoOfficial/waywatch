@@ -5,6 +5,11 @@ All notable changes are documented here. The project follows
 
 ## [Unreleased]
 
+### Changed
+
+- Library syncs go easier on large servers. They pause longer between pages when the server answers slowly (twice the time of the last page, at most 30 seconds), and they read 200 items per page instead of 100 on servers without quick syncs, so a library of 200,000 items takes half as many deep page reads. A page that takes over 4 seconds halves the next page (down to 25 items) so long queries do not block playback writes on the server; pages under 1 second grow it back.
+- New `WAYWATCH_LIBRARY_SYNC_WINDOW` (for example `02:00-06:00`) limits scheduled complete syncs to quiet hours; a sync that is running when the window closes continues the next night. New `WAYWATCH_LIBRARY_PAGE_DELAY` sets the least pause between pages.
+
 ## [0.1.0-beta.34] - 2026-12-29
 
 ### Added
