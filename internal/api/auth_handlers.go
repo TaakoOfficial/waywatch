@@ -36,7 +36,7 @@ func (s *Server) setupStatus(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
-	return ok(w, map[string]any{"setup_required": req, "version": s.Version})
+	return ok(w, map[string]any{"setup_required": req, "version": s.Version, "sso_name": s.ssoName()})
 }
 
 type credentials struct {
@@ -87,12 +87,16 @@ func (s *Server) startSession(w http.ResponseWriter, r *http.Request, c credenti
 	case err != nil:
 		return err
 	}
-	http.SetCookie(w, &http.Cookie{
-		Name: sessionCookie, Value: tok, Path: "/", HttpOnly: true, Secure: s.secureRequest(r),
-		SameSite: http.SameSiteLaxMode, Expires: time.Now().Add(s.Auth.SessionTTL),
-	})
+	s.setSessionCookie(w, r, tok)
 	auth.Audit(r.Context(), s.DB, p, s.clientIP(r), "auth.login", p.Username, nil)
 	return ok(w, meResponse(p))
+}
+
+func (s *Server) setSessionCookie(w http.ResponseWriter, r *http.Request, token string) {
+	http.SetCookie(w, &http.Cookie{
+		Name: sessionCookie, Value: token, Path: "/", HttpOnly: true, Secure: s.secureRequest(r),
+		SameSite: http.SameSiteLaxMode, Expires: time.Now().Add(s.Auth.SessionTTL),
+	})
 }
 
 func (s *Server) logout(w http.ResponseWriter, r *http.Request) error {

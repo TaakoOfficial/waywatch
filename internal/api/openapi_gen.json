@@ -759,6 +759,37 @@
         }
       }
     },
+    "GET /api/v1/auth/oidc": {
+      "handler": "oidcStatus",
+      "responses": {
+        "200": {
+          "content_type": "application/json",
+          "schema": {
+            "properties": {
+              "linked": {
+                "type": "boolean"
+              },
+              "name": {
+                "type": "string"
+              }
+            },
+            "type": "object"
+          }
+        }
+      }
+    },
+    "GET /api/v1/auth/oidc/callback": {
+      "handler": "oidcCallback"
+    },
+    "GET /api/v1/auth/oidc/start": {
+      "handler": "oidcStart",
+      "query": [
+        {
+          "name": "next",
+          "type": "string"
+        }
+      ]
+    },
     "GET /api/v1/auth/permissions": {
       "handler": "listPermissions",
       "responses": {
@@ -830,6 +861,22 @@
                   "$ref": "#/components/schemas/auth.APIToken"
                 },
                 "type": "array"
+              }
+            },
+            "type": "object"
+          }
+        }
+      }
+    },
+    "GET /api/v1/auth/totp/pending": {
+      "handler": "totpPending",
+      "responses": {
+        "200": {
+          "content_type": "application/json",
+          "schema": {
+            "properties": {
+              "csrf_token": {
+                "type": "string"
               }
             },
             "type": "object"
@@ -3977,6 +4024,9 @@
               "setup_required": {
                 "type": "boolean"
               },
+              "sso_name": {
+                "type": "string"
+              },
               "version": {
                 "type": "string"
               }
@@ -5385,6 +5435,28 @@
             "properties": {
               "ok": {
                 "type": "boolean"
+              }
+            },
+            "type": "object"
+          }
+        }
+      }
+    },
+    "POST /api/v1/auth/oidc/link": {
+      "handler": "oidcLink",
+      "query": [
+        {
+          "name": "next",
+          "type": "string"
+        }
+      ],
+      "responses": {
+        "200": {
+          "content_type": "application/json",
+          "schema": {
+            "properties": {
+              "url": {
+                "type": "string"
               }
             },
             "type": "object"

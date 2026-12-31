@@ -69,6 +69,8 @@ export interface MeResponse {
 export interface SetupStatus {
 	setup_required: boolean;
 	version: string;
+	/** Name of the single sign-on provider; empty when there is none. */
+	sso_name?: string;
 }
 
 export interface Health {

@@ -35,6 +35,11 @@ func (s *Server) table() []route {
 		{"POST", "/api/v1/auth/totp/confirm", "Auth", "Confirm enrollment with a code; returns recovery codes once", false, nil, s.totpConfirm},
 		{"POST", "/api/v1/auth/totp/disable", "Auth", "Disable two-factor (password + code or recovery code)", false, nil, s.totpDisable},
 		{"POST", "/api/v1/auth/totp/verify", "Auth", "Complete sign-in with a code when login returned mfa_pending", true, nil, s.totpVerify},
+		{"GET", "/api/v1/auth/totp/pending", "Auth", "CSRF token of a sign-in that waits for its code", true, nil, s.totpPending},
+		{"GET", "/api/v1/auth/oidc/start", "Auth", "Open the single sign-on provider (?next=); for browsers", true, nil, s.oidcStart},
+		{"GET", "/api/v1/auth/oidc/callback", "Auth", "Where the single sign-on provider sends the browser back to", true, nil, s.oidcCallback},
+		{"GET", "/api/v1/auth/oidc", "Auth", "Name of the single sign-on provider (empty when off) and whether the own account is connected", false, nil, s.oidcStatus},
+		{"POST", "/api/v1/auth/oidc/link", "Auth", "Start connecting the own account to single sign-on; returns the address to open", false, nil, s.oidcLink},
 		{"GET", "/api/v1/auth/permissions", "Auth", "List grantable permissions", false, nil, s.listPermissions},
 
 		{"GET", "/api/v1/accounts", "Accounts", "List Waywatch accounts", false, P(auth.PermAccountsManage), s.listAccounts},

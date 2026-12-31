@@ -117,6 +117,7 @@ a `csrf_token`. If two-factor sign-in is on, `account.mfa_pending` is `true`
 and every other endpoint answers `401 mfa_required` until
 `POST /api/v1/auth/totp/verify` (`{"code": "123456"}`) succeeds. Sessions last
 30 days, or 7 days without use. `POST /api/v1/auth/logout` ends the session.
+[Single sign-on](single-sign-on.md) sets the same cookie.
 
 Requests authenticated by the cookie that use a method other than `GET`,
 `HEAD` or `OPTIONS` must send the session's token in an `X-CSRF-Token`

@@ -10,9 +10,14 @@ All notable changes are documented here. The project follows
 - **Automatic imports** can be turned on and followed under **History → Import**: per server, how often, when it ran last and why it failed. Before, this was only possible through the API.
 - **Devices** on a server's page: the media server's own device list, with the app, the last user and when it was last used. It also has devices that signed in but never played anything. Emby, Jellyfin and Silo, and Plex when Waywatch reads its database.
 - **Custom roles** under **Settings → Accounts**: choose exactly what an account may see and do. An existing account can now get another role or other servers, or be disabled, which signs it out. Before, accounts could not be changed after they were created.
+- **Single sign-on** with any OpenID Connect provider, such as Authentik, Authelia, Keycloak or Google. People connect their account under **Settings → My account**, or get an account on first sign-in when you choose a role for that. Passwords keep working. See `docs/single-sign-on.md`.
 - **Encrypted backups**: set `WAYWATCH_BACKUP_PASSPHRASE` and every new backup is encrypted. `waywatch restore` opens them with the same passphrase.
 - **Backups in S3 storage**: Waywatch can copy every backup to Amazon S3 or compatible storage, and removes old automatic copies. Set it up with the `WAYWATCH_BACKUP_S3_*` variables (`docs/backup-and-migration.md`).
 - Releases are **signed**: the container images and the agent programs carry a GitHub attestation that shows they were built from this repository, and a list of every component they contain (SBOM). How to check one: `docs/verify-downloads.md`.
+
+### Fixed
+
+- Reloading the page while it asks for the two-factor code no longer means entering the password again.
 
 ### Security
 
