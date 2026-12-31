@@ -27,7 +27,7 @@ why).
   skipped content from watch time, survives restarts and outages, and labels
   plays whose observation had gaps as *estimated*. See [docs/metrics.md](docs/metrics.md).
 - **Quick search.** Ctrl+K (Cmd+K on a Mac) finds pages, settings, servers, users, movies and shows from anywhere.
-- **Scheduled tasks and activity log.** See what a server runs on a schedule, what failed, and what its own log recorded.
+- **Scheduled tasks, devices and activity log.** See what a server runs on a schedule, what failed, which devices it knows, and what its own log recorded.
 - **Honest capabilities.** Each server's features are detected at connect time;
   unsupported features are shown as unavailable, never faked.
 - **Secure by default.** Argon2id passwords, CSRF protection, scoped API tokens,

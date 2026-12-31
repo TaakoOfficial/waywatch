@@ -49,7 +49,7 @@ the server API. **Not yet** = the server offers it, but no Waywatch feature uses
 | Artwork | Yes | Yes | Yes (artwork stored on the server) | Posters only (no backdrops or title logos), from the signed URLs in the catalog (unverified live) |
 | Client buffering state | No | No | No (Plex's `buffering` player state is treated as playing) | No |
 | User enable/disable | Yes (not administrators; [users.md](users.md#enabling-and-disabling-accounts-on-the-server)) | Scope: admin key (not administrators) | No (managed on plex.tv) | No: no documented endpoint |
-| Server device registry | Not yet | Not yet | No documented endpoint | Not yet |
+| Server device registry | Yes | Scope: admin key | Only from its own database ([local-database.md](local-database.md)); no documented endpoint | Scope: `admin:monitor:read` (no app name; unverified live) |
 | Recently added | Yes (scheduled reports) | Yes (scheduled reports) | Yes (scheduled reports) | Scope (probed; scheduled reports) |
 | Library items ([library.md](library.md)) | Yes (`/Items` per library) | Yes (`/Items` per library) | Yes (section listings; HDR and external ids only when Plex includes them, unverified) | Scope: `admin:monitor:read` (catalog listing; no run time or width) |
 | Scheduled tasks | Yes | Yes | Yes (Butler tasks and running activities; Plex reports no last run; unverified live) | Scope: admin key (probed; unverified live) |
@@ -79,10 +79,12 @@ the server API. **Not yet** = the server offers it, but no Waywatch feature uses
   message format. Waywatch reads them as documented by community client
   libraries and labels the resulting values in
   [research/plex-api.md](research/plex-api.md).
-- **Scheduled tasks and activity log.** Both are read from the media server
+- **Scheduled tasks, devices and activity log.** All are read from the media server
   when somebody opens the server's page, and Waywatch stores nothing of them.
   They are read-only: Waywatch does not start or stop tasks. On Silo the
   activity log is the audit log, and only the names of changed fields are
   shown, never their values.
 - **Devices page.** The Devices page lists the client devices Waywatch has seen
-  in playback. It does not read the server's own device registry.
+  in playback. The server's own list, which also has devices that never played
+  anything, is on the server's page under **Devices** (at most the 5,000 used
+  last).

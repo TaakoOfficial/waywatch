@@ -3905,6 +3905,35 @@
         }
       }
     },
+    "GET /api/v1/servers/{id}/devices": {
+      "handler": "serverDevices",
+      "path_params": {
+        "id": "integer"
+      },
+      "responses": {
+        "200": {
+          "content_type": "application/json",
+          "schema": {
+            "properties": {
+              "devices": {
+                "items": {
+                  "$ref": "#/components/schemas/api.serverDevice"
+                },
+                "type": "array"
+              },
+              "read_at": {
+                "format": "date-time",
+                "type": "string"
+              },
+              "total": {
+                "type": "integer"
+              }
+            },
+            "type": "object"
+          }
+        }
+      }
+    },
     "GET /api/v1/servers/{id}/tasks": {
       "handler": "serverTasks",
       "path_params": {
@@ -8235,6 +8264,39 @@
           "type": "boolean"
         },
         "stop_reason": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "api.serverDevice": {
+      "properties": {
+        "app_version": {
+          "type": "string"
+        },
+        "client": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "last_activity": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "last_user_id": {
+          "type": "string"
+        },
+        "last_user_name": {
+          "type": "string"
+        },
+        "media_user_id": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "name": {
           "type": "string"
         }
       },

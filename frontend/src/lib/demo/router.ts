@@ -562,6 +562,18 @@ const GET: [RegExp, Handler][] = [
 		}
 	],
 	[
+		/^\/api\/v1\/servers\/(\d+)\/devices$/,
+		(d, m) => {
+			const users = d.users.filter((u) => u.server_id === Number(m[1]));
+			const kinds = [['Living Room TV', 'Android TV', '4.8.1'], ['Pixel 9', 'Android', '3.4.62'], ['Chrome', 'Web', '4.9.0'], ['Apple TV', 'tvOS', '1.8.4']];
+			const devices = users.slice(0, 40).map((u, i) => {
+				const [name, client, app_version] = kinds[i % kinds.length];
+				return { id: String(i), name, client, app_version, last_user_name: u.name, media_user_id: u.id, last_activity: new Date(d.now - i * i * HOUR).toISOString() };
+			});
+			return ok({ read_at: new Date(d.now).toISOString(), total: devices.length, devices });
+		}
+	],
+	[
 		/^\/api\/v1\/servers\/(\d+)\/activity-log$/,
 		(d, m) => {
 			const users = d.users.filter((u) => u.server_id === Number(m[1])).slice(0, 4);
