@@ -5,6 +5,8 @@ All notable changes are documented here. The project follows
 
 ## [Unreleased]
 
+## [0.1.0-beta.41] - 2026-12-31
+
 ### Added
 
 - **Automatic imports** can be turned on and followed under **History → Import**: per server, how often, when it ran last and why it failed. Before, this was only possible through the API.
