@@ -114,8 +114,9 @@ configuration file. Remove it with `Stop-Service WaywatchAgent; sc.exe delete Wa
 ### macOS
 
 Download `waywatch-agent-<version>-darwin-arm64` (Apple silicon) or
-`-darwin-amd64` (Intel) from the release page. The program is not signed or
-notarized, so remove the download quarantine first:
+`-darwin-amd64` (Intel) from the release page
+([check that it is genuine](verify-downloads.md)). The program is not signed with
+an Apple certificate or notarized, so remove the download quarantine first:
 
 ```sh
 xattr -d com.apple.quarantine waywatch-agent-*-darwin-*   # only if the browser set it

@@ -8,6 +8,7 @@ All notable changes are documented here. The project follows
 ### Added
 
 - **Automatic imports** can be turned on and followed under **History → Import**: per server, how often, when it ran last and why it failed. Before, this was only possible through the API.
+- Releases are **signed**: the container images and the agent programs carry a GitHub attestation that shows they were built from this repository, and a list of every component they contain (SBOM). How to check one: `docs/verify-downloads.md`.
 
 ## [0.1.0-beta.40] - 2026-12-31
 
