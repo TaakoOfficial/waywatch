@@ -522,7 +522,7 @@ const GET: [RegExp, Handler][] = [
 				]
 			})
 	],
-	[/^\/api\/v1\/roles$/, () => ok({ roles: [{ id: 1, name: 'admin', description: 'Full access.', builtin: true, permissions: ['*'] }] })],
+	[/^\/api\/v1\/roles$/, () => ok({ roles: [{ id: 1, name: 'admin', description: 'Full access.', builtin: true, permissions: ['*'], accounts: 1 }] })],
 	[/^\/api\/v1\/dashboard$/, () => ok({ layout: null, source: 'builtin', updated_at: null, has_default: false })],
 	[/^\/api\/v1\/servers$/, (d) => ok({ servers: d.servers })],
 	[

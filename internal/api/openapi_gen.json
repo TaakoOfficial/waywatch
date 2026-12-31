@@ -383,6 +383,25 @@
         }
       }
     },
+    "DELETE /api/v1/roles/{id}": {
+      "handler": "deleteRole",
+      "path_params": {
+        "id": "integer"
+      },
+      "responses": {
+        "200": {
+          "content_type": "application/json",
+          "schema": {
+            "properties": {
+              "ok": {
+                "type": "boolean"
+              }
+            },
+            "type": "object"
+          }
+        }
+      }
+    },
     "DELETE /api/v1/rules/{id}": {
       "handler": "deleteRule",
       "path_params": {
@@ -3598,59 +3617,7 @@
             "properties": {
               "roles": {
                 "items": {
-                  "properties": {
-                    "builtin": {
-                      "type": "boolean"
-                    },
-                    "description": {
-                      "type": "string"
-                    },
-                    "id": {
-                      "type": "integer"
-                    },
-                    "name": {
-                      "type": "string"
-                    },
-                    "permissions": {
-                      "items": {
-                        "enum": [
-                          "*",
-                          "accounts.manage",
-                          "activity.view",
-                          "audit.view",
-                          "diagnostics.run",
-                          "history.delete",
-                          "history.import",
-                          "history.view",
-                          "incidents.manage",
-                          "incidents.view",
-                          "infrastructure.manage",
-                          "integrations.manage",
-                          "integrations.view",
-                          "libraries.view",
-                          "metrics.view",
-                          "notifications.manage",
-                          "notifications.view",
-                          "reports.manage",
-                          "reports.view",
-                          "rules.manage",
-                          "rules.view",
-                          "servers.manage",
-                          "servers.view",
-                          "settings.manage",
-                          "stats.view",
-                          "streams.message",
-                          "streams.terminate",
-                          "users.manage",
-                          "users.view",
-                          "users.view_ip"
-                        ],
-                        "type": "string"
-                      },
-                      "type": "array"
-                    }
-                  },
-                  "type": "object"
+                  "$ref": "#/components/schemas/auth.Role"
                 },
                 "type": "array"
               }
@@ -4640,6 +4607,48 @@
             "properties": {
               "admin_url": {
                 "type": "string"
+              }
+            },
+            "type": "object"
+          }
+        }
+      }
+    },
+    "PATCH /api/v1/accounts/{id}": {
+      "handler": "updateAccount",
+      "path_params": {
+        "id": "integer"
+      },
+      "request_body": {
+        "content_type": "application/json",
+        "schema": {
+          "properties": {
+            "disabled": {
+              "type": [
+                "boolean",
+                "null"
+              ]
+            },
+            "role_id": {
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "server_scope": {
+              "description": "Custom JSON encoding (jsontext.Value)."
+            }
+          },
+          "type": "object"
+        }
+      },
+      "responses": {
+        "200": {
+          "content_type": "application/json",
+          "schema": {
+            "properties": {
+              "ok": {
+                "type": "boolean"
               }
             },
             "type": "object"
@@ -6426,6 +6435,28 @@
         }
       }
     },
+    "POST /api/v1/roles": {
+      "handler": "createRole",
+      "request_body": {
+        "content_type": "application/json",
+        "schema": {
+          "$ref": "#/components/schemas/auth.RoleInput"
+        }
+      },
+      "responses": {
+        "201": {
+          "content_type": "application/json",
+          "schema": {
+            "properties": {
+              "id": {
+                "type": "integer"
+              }
+            },
+            "type": "object"
+          }
+        }
+      }
+    },
     "POST /api/v1/rules": {
       "handler": "createRule",
       "request_body": {
@@ -6889,6 +6920,31 @@
                 "type": "integer"
               },
               "server_emails": {
+                "type": "boolean"
+              }
+            },
+            "type": "object"
+          }
+        }
+      }
+    },
+    "PUT /api/v1/roles/{id}": {
+      "handler": "updateRole",
+      "path_params": {
+        "id": "integer"
+      },
+      "request_body": {
+        "content_type": "application/json",
+        "schema": {
+          "$ref": "#/components/schemas/auth.RoleInput"
+        }
+      },
+      "responses": {
+        "200": {
+          "content_type": "application/json",
+          "schema": {
+            "properties": {
+              "ok": {
                 "type": "boolean"
               }
             },
@@ -8544,6 +8600,113 @@
         },
         "via_token": {
           "type": "boolean"
+        }
+      },
+      "type": "object"
+    },
+    "auth.Role": {
+      "properties": {
+        "accounts": {
+          "type": "integer"
+        },
+        "builtin": {
+          "type": "boolean"
+        },
+        "description": {
+          "type": "string"
+        },
+        "id": {
+          "type": "integer"
+        },
+        "name": {
+          "type": "string"
+        },
+        "permissions": {
+          "items": {
+            "enum": [
+              "*",
+              "accounts.manage",
+              "activity.view",
+              "audit.view",
+              "diagnostics.run",
+              "history.delete",
+              "history.import",
+              "history.view",
+              "incidents.manage",
+              "incidents.view",
+              "infrastructure.manage",
+              "integrations.manage",
+              "integrations.view",
+              "libraries.view",
+              "metrics.view",
+              "notifications.manage",
+              "notifications.view",
+              "reports.manage",
+              "reports.view",
+              "rules.manage",
+              "rules.view",
+              "servers.manage",
+              "servers.view",
+              "settings.manage",
+              "stats.view",
+              "streams.message",
+              "streams.terminate",
+              "users.manage",
+              "users.view",
+              "users.view_ip"
+            ],
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "type": "object"
+    },
+    "auth.RoleInput": {
+      "properties": {
+        "description": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "permissions": {
+          "items": {
+            "enum": [
+              "*",
+              "accounts.manage",
+              "activity.view",
+              "audit.view",
+              "diagnostics.run",
+              "history.delete",
+              "history.import",
+              "history.view",
+              "incidents.manage",
+              "incidents.view",
+              "infrastructure.manage",
+              "integrations.manage",
+              "integrations.view",
+              "libraries.view",
+              "metrics.view",
+              "notifications.manage",
+              "notifications.view",
+              "reports.manage",
+              "reports.view",
+              "rules.manage",
+              "rules.view",
+              "servers.manage",
+              "servers.view",
+              "settings.manage",
+              "stats.view",
+              "streams.message",
+              "streams.terminate",
+              "users.manage",
+              "users.view",
+              "users.view_ip"
+            ],
+            "type": "string"
+          },
+          "type": "array"
         }
       },
       "type": "object"

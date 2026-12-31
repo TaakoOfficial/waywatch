@@ -203,7 +203,7 @@ Afterwards, consider:
 - turning on two-factor sign-in for the administrator (**Settings → My
   account**);
 - creating less privileged accounts for other people (**Settings →
-  Accounts**; roles *operator* and *viewer*, optionally limited to some
+  Accounts**; roles *operator* and *viewer*, or your own, optionally limited to some
   servers);
 - making a first manual backup (**Settings → Backups**) and copying
   `secret.key` somewhere safe;

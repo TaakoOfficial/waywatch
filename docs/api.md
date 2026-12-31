@@ -170,6 +170,21 @@ diagnostics, stream control and incident management, plus read access to
 notifications, reports, integrations, metrics and rules) and **viewer**
 (read-only, without IP addresses). `GET /api/v1/roles` shows the exact permissions of each.
 
+**Custom roles** are any other set of these permissions. Create them under
+**Settings → Accounts → Roles** or with `POST /api/v1/roles`
+(`{"name", "description", "permissions"}`), replace them with
+`PUT /api/v1/roles/{id}` and delete them with `DELETE /api/v1/roles/{id}`. A
+changed role applies to its accounts at once (open live streams within a
+minute). Built-in roles cannot be changed, and a role that accounts still use
+cannot be deleted.
+
+`PATCH /api/v1/accounts/{id}` gives an account another `role_id`,
+`server_scope` (`null` for every server) or `disabled` state. Somebody with
+`accounts.manage` can only give out, change or take away permissions they have
+themselves, and nobody can change their own account this way. An API token only
+counts with its own scopes here: it needs `accounts.manage` and every
+permission of the role it assigns, and cannot create administrators.
+
 Accounts can be limited to some servers. Lists and statistics then only
 include those servers, single items from other servers answer `404`, and
 settings that cover every server (metrics, status page, infrastructure,

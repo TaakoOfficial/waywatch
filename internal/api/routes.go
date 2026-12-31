@@ -39,7 +39,11 @@ func (s *Server) table() []route {
 
 		{"GET", "/api/v1/accounts", "Accounts", "List Waywatch accounts", false, P(auth.PermAccountsManage), s.listAccounts},
 		{"POST", "/api/v1/accounts", "Accounts", "Create a Waywatch account", false, P(auth.PermAccountsManage), s.createAccount},
+		{"PATCH", "/api/v1/accounts/{id}", "Accounts", "Change another account's role (role_id), servers (server_scope, null for all) or status (disabled; also signs it out)", false, P(auth.PermAccountsManage), s.updateAccount},
 		{"GET", "/api/v1/roles", "Accounts", "List roles", false, P(auth.PermAccountsManage), s.listRoles},
+		{"POST", "/api/v1/roles", "Accounts", "Create a custom role with permissions you have yourself", false, P(auth.PermAccountsManage), s.createRole},
+		{"PUT", "/api/v1/roles/{id}", "Accounts", "Replace a custom role; its accounts change at once", false, P(auth.PermAccountsManage), s.updateRole},
+		{"DELETE", "/api/v1/roles/{id}", "Accounts", "Delete a custom role no account has", false, P(auth.PermAccountsManage), s.deleteRole},
 		{"GET", "/api/v1/audit", "Accounts", "Administrative audit log (newest first; ?before=id&limit=)", false, P(auth.PermAuditView), s.listAudit},
 
 		{"GET", "/api/v1/providers", "Servers", "Supported media server platforms", false, nil, s.listProviders},

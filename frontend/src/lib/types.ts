@@ -540,6 +540,8 @@ export interface Role {
 	description: string;
 	builtin: boolean;
 	permissions: Permission[];
+	/** How many accounts have the role. */
+	accounts: number;
 }
 
 export interface AuditEntry {
