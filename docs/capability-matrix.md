@@ -19,15 +19,16 @@ report.
 > was and was not covered. Other versions and setups (Emby 4.8 and 4.9,
 > hardware transcoding, reverse proxies, remote clients) are untested.
 >
-> The **Plex** and **Silo** adapters have not been tested against a working
-> live server. They are built from the published API documentation (and, for
+> The **Plex** and **Silo** adapters have been in daily use on live servers
+> since 0.1.0-beta.7, and several fixes came from that (see `CHANGELOG.md`),
+> but nobody has checked the table below row by row on them. They are built from the published API documentation (and, for
 > Silo, its source code; see `docs/research/`) and tested against synthesized
 > fixtures. On 2026-12-18 an unclaimed **Plex Media Server 1.43.6.11212** was
 > run: detection from `/identity` and the handling of a refused token were
 > verified, but an unclaimed server answers 401 to every other endpoint, and
-> claiming it needs a plex.tv account, so every Plex entry in the table
-> below is still UNVERIFIED. Silo has no release or official build
-> that runs without Docker, so nothing in the Silo column is verified.
+> claiming it needs a plex.tv account, so no Plex entry in the table
+> below has a recorded check. Silo has no release or official build
+> that runs without Docker, so the Silo column has none either.
 
 Legend: **Yes** = native support, used by Waywatch. **Plugin** = needs a server
 plugin. **Scope** = depends on the API key's scope or admin rights (detected).

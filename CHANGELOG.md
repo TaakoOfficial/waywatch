@@ -19,6 +19,8 @@ All notable changes are documented here. The project follows
 
 - Reloading the page while it asks for the two-factor code no longer means entering the password again.
 - On a phone, a page with a wide table (such as Settings → Accounts) no longer scrolls sideways as a whole; only the table does.
+- **History** filtered by server or date, or with active plays included, no longer reads every play to count the results. With 5 million plays, the last 30 days went from 0.9 s to 0.01 s. This was slow since 0.1.0-beta.30.
+- Waywatch starts watching a server sooner after a restart when that server has a long history: it no longer reads all of its plays to find the ones that were running.
 
 ### Security
 
