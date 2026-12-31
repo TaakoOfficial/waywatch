@@ -18,6 +18,7 @@ All notable changes are documented here. The project follows
 ### Fixed
 
 - Reloading the page while it asks for the two-factor code no longer means entering the password again.
+- On a phone, a page with a wide table (such as Settings → Accounts) no longer scrolls sideways as a whole; only the table does.
 
 ### Security
 
