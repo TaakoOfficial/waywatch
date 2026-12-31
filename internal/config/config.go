@@ -59,6 +59,11 @@ type Config struct {
 	// DatabaseCacheMB is the memory, in MiB, that the database page caches of
 	// all connections may use together.
 	DatabaseCacheMB int
+	// BackupPassphrase encrypts new backups when it is set.
+	BackupPassphrase string
+	// BackupS3 is the S3 folder every backup is copied to; nothing is copied
+	// when URL is empty.
+	BackupS3 struct{ URL, Region, AccessKey, SecretKey string }
 	// DevFrontendURL, when set, proxies non-API requests to a Vite dev server.
 	DevFrontendURL string
 }
@@ -91,7 +96,12 @@ func Load(args []string) (*Config, error) {
 		PollInterval:       10 * time.Second,
 		MaxConcurrentPolls: 8,
 		DatabaseCacheMB:    defaultDatabaseCacheMB,
+		BackupPassphrase:   env("WAYWATCH_BACKUP_PASSPHRASE", ""),
 	}
+	c.BackupS3.URL = env("WAYWATCH_BACKUP_S3_URL", "")
+	c.BackupS3.Region = env("WAYWATCH_BACKUP_S3_REGION", "")
+	c.BackupS3.AccessKey = env("WAYWATCH_BACKUP_S3_ACCESS_KEY", "")
+	c.BackupS3.SecretKey = env("WAYWATCH_BACKUP_S3_SECRET_KEY", "")
 	level := env("WAYWATCH_LOG_LEVEL", "info")
 	proxies := env("WAYWATCH_TRUSTED_PROXIES", "")
 	secure := env("WAYWATCH_SECURE_COOKIES", "")

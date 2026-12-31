@@ -32,6 +32,10 @@ Flags override environment variables. Flags take one or two dashes
 | `WAYWATCH_LOG_LEVEL` | `--log-level` | `info` | `debug`, `info`, `warn` (or `warning`) or `error`. `debug` also logs every HTTP request (method, path, status, duration). |
 | `WAYWATCH_LOG_FORMAT` | `--log-format` | `text` | `text` or `json`. Logs go to standard output. |
 | `WAYWATCH_SECRET_KEY` | — | read from (or generated into) `<data-dir>/secret.key` | Base64 encoding (standard alphabet) of a 32-byte key used to encrypt media server API keys and notification and integration secrets. When set, it is used instead of the file and no file is created. An invalid value stops start-up with `WAYWATCH_SECRET_KEY must be 32 bytes, base64 encoded`. See [Secret key](#secret-key). |
+| `WAYWATCH_BACKUP_PASSPHRASE` | — | empty | Encrypts every new backup with this passphrase (at least 16 characters). `waywatch restore` needs it to open them. See [encrypted backups](backup-and-migration.md#encrypted-backups). |
+| `WAYWATCH_BACKUP_S3_URL` | — | empty | Copies every new backup to this folder in S3-compatible storage, e.g. `https://s3.eu-central-1.amazonaws.com/my-bucket/waywatch`. See [a copy in S3 storage](backup-and-migration.md#a-copy-in-s3-storage). |
+| `WAYWATCH_BACKUP_S3_REGION` | — | `us-east-1` | Region of the storage, as its provider names it. |
+| `WAYWATCH_BACKUP_S3_ACCESS_KEY`, `WAYWATCH_BACKUP_S3_SECRET_KEY` | — | empty | Credentials of the storage; required with `WAYWATCH_BACKUP_S3_URL`. |
 | `WAYWATCH_DEV_FRONTEND_URL` | `--dev-frontend-url` | empty | Development only: proxy UI requests to a Vite dev server ([development.md](development.md)). |
 
 Invalid values stop start-up with a message, for example

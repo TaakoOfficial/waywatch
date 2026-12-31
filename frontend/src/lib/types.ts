@@ -565,6 +565,10 @@ export interface Backup {
 export interface BackupList {
 	items: Backup[];
 	note?: string;
+	/** New backups are encrypted with a passphrase. */
+	encrypted?: boolean;
+	/** The S3 folder backups are copied to; null when none is set. */
+	offsite?: { target: string; uploading: boolean; last_name?: string; last_at?: Timestamp; error?: string } | null;
 }
 
 // ---------------------------------------------------------------- two-factor

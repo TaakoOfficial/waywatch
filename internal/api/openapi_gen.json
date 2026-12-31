@@ -844,6 +844,9 @@
           "content_type": "application/json",
           "schema": {
             "properties": {
+              "encrypted": {
+                "type": "boolean"
+              },
               "items": {
                 "items": {
                   "$ref": "#/components/schemas/backup.Info"
@@ -852,6 +855,9 @@
               },
               "note": {
                 "type": "string"
+              },
+              "offsite": {
+                "$ref": "#/components/schemas/backup.OffsiteStatus"
               }
             },
             "type": "object"
@@ -866,7 +872,7 @@
       },
       "responses": {
         "200": {
-          "content_type": "application/vnd.sqlite3"
+          "content_type": "*/*"
         }
       }
     },
@@ -8721,6 +8727,26 @@
         },
         "size_bytes": {
           "type": "integer"
+        }
+      },
+      "type": "object"
+    },
+    "backup.OffsiteStatus": {
+      "properties": {
+        "error": {
+          "type": "string"
+        },
+        "last_at": {
+          "type": "integer"
+        },
+        "last_name": {
+          "type": "string"
+        },
+        "target": {
+          "type": "string"
+        },
+        "uploading": {
+          "type": "boolean"
         }
       },
       "type": "object"
