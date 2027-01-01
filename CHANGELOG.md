@@ -5,6 +5,12 @@ All notable changes are documented here. The project follows
 
 ## [Unreleased]
 
+## [0.1.0-beta.45] - 2027-01-01
+
+### Changed
+
+- **New logo**: a ribbon in the shape of a W, in the app, on the sign-in page, in reports and as the app icon. An installed app can keep showing the old icon until it is installed again.
+
 ## [0.1.0-beta.44] - 2026-12-31
 
 ### Added
