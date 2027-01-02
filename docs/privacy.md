@@ -98,6 +98,10 @@ Everything lives in one SQLite database, `waywatch.db`, in the data directory
 Media server API keys and notification secrets are encrypted with
 `secret.key`, which is never in the database or in backups.
 
+Rules about [API requests](rules.md#unusually-many-api-requests) read Silo's
+request log while one is enabled. Waywatch uses only the time and the account
+of each entry and keeps the number per minute in memory, for 24 hours at most.
+
 ## IP addresses
 
 Media servers report the address each viewer connects from. Two settings

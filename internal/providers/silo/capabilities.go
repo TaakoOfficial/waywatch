@@ -169,7 +169,7 @@ func (p *Provider) DetectCapabilities(ctx context.Context) (providers.Capabiliti
 	if err != nil {
 		return nil, err
 	}
-	caps[providers.CapActivityLog] = status(r, "From Silo's audit log of administrative requests.", needUnscoped)
+	caps[providers.CapActivityLog] = status(r, "From Silo's audit log. Rules can count the API requests of each account with it.", needUnscoped)
 
 	// History: Silo stores rich per-play history readable with
 	// admin:monitor:read; the importer reads it page by page.

@@ -460,7 +460,13 @@ Related endpoints:
 - **Profile history:** `GET /api/v2/history` is the acting profile's own history
   (profile_scoped), not an admin feed.
 - **Audit and application logs:** `GET /api/v2/admin/logs/audit` and `/admin/logs/app` exist
-  (acting_admin) but are excluded from the monitor scope.
+  (acting_admin) but are excluded from the monitor scope. The audit log has one entry per API
+  request, not only for administrative ones: `timestamp`, `user_id`, `impersonator_user_id`,
+  `method`, `path`, `status_code`, `user_agent` and more. It is newest first, filtered with `from`
+  and `to` (both inclusive), at most 200 a page, kept for 90 days by default. Artwork, channel
+  logos, video segments, continued range requests, health checks and reads of the logs themselves
+  are not in it (`internal/activitylog/middleware.go`, `internal/apiv2/admin_audit_logs.go` at
+  `406e163`). Read from the source; **UNVERIFIED** against a live server.
 
 Silo also imports history from Plex, Emby and Jellyfin (`/api/v2/admin/history-imports/*`). That
 is not relevant to reading Silo's own history.

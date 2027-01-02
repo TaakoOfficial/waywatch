@@ -5,6 +5,10 @@ All notable changes are documented here. The project follows
 
 ## [Unreleased]
 
+### Added
+
+- **Rules** have a new condition for Silo servers, *Unusually many API requests*: it notifies when one account makes more requests than a limit within 5 minutes to 24 hours, for example a script that copies the catalog. It needs an unscoped administrator API key. Plex, Emby and Jellyfin do not log who makes their requests (`docs/rules.md`).
+
 ## [0.1.0-beta.46] - 2027-01-01
 
 ### Added

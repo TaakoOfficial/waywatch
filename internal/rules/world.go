@@ -98,6 +98,9 @@ type World struct {
 	// Attempts counts the plays started within each window (in minutes) an
 	// enabled CondManyPlays rule uses.
 	Attempts map[int][]Attempts
+	// Requests counts the API requests within each window (in minutes) an
+	// enabled CondManyRequests rule uses.
+	Requests map[int][]Attempts
 	// Addresses are who played from which address within each window (in
 	// days) an enabled rule about shared addresses uses.
 	Addresses map[int][]people.AddressUse
