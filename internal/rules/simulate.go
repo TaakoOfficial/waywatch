@@ -142,6 +142,11 @@ func (e *Engine) TestNow(ctx context.Context, r *Rule, caller *auth.Principal) (
 		}
 		res.Notes[0] = "Evaluated against the plays with an address within the window. The cooldown is not applied in a test."
 	}
+	if r.Condition == CondManyRequests {
+		if err := e.testRequestsWorld(ctx, r, list, w, res); err != nil {
+			return nil, err
+		}
+	}
 	if isInfraCondition(r.Condition) {
 		if err := e.testInfraWorld(ctx, r, w, res); err != nil {
 			return nil, err

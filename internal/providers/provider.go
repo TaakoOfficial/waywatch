@@ -320,6 +320,14 @@ type ActivityLogReader interface {
 	ActivityLog(ctx context.Context, cursor string, limit int) (ActivityLogPage, error)
 }
 
+// RequestLogReader reads which user made the API requests a server logged.
+type RequestLogReader interface {
+	// RequestLog returns one page of the requests made from from until before
+	// to, newest first. cursor is "" for the first page and the previous
+	// page's Next after that.
+	RequestLog(ctx context.Context, from, to time.Time, cursor string) (RequestLogPage, error)
+}
+
 // EventStreamer delivers push events. Stream blocks until ctx is cancelled or
 // the connection fails; callers reconnect with backoff. A nil error return
 // with a live ctx means the server closed the stream normally.
@@ -542,6 +550,19 @@ type ActivityEntry struct {
 type ActivityLogPage struct {
 	Entries []ActivityEntry
 	Next    string
+}
+
+// LoggedRequest is one API request. UserID is "" when nobody was signed in or
+// Waywatch made it.
+type LoggedRequest struct {
+	Time   time.Time
+	UserID string
+}
+
+// RequestLogPage is one page of a request log. Next is "" on the last page.
+type RequestLogPage struct {
+	Requests []LoggedRequest
+	Next     string
 }
 
 // EventKind classifies push events.

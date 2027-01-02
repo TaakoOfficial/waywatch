@@ -271,6 +271,33 @@ func (p *Provider) ActivityLog(ctx context.Context, cursor string, limit int) (p
 	return page, nil
 }
 
+// RequestLog reads one page of the requests in Silo's audit log, which has an
+// entry for every API request and not only for administrative ones. Silo leaves
+// out artwork, video segments and reads of its logs.
+func (p *Provider) RequestLog(ctx context.Context, from, to time.Time, cursor string) (providers.RequestLogPage, error) {
+	q := pageQuery(200, cursor)
+	q.Set("from", from.UTC().Format(time.RFC3339Nano))
+	q.Set("to", to.Add(-time.Microsecond).UTC().Format(time.RFC3339Nano)) // Silo includes the end
+	var col auditCollection
+	if err := p.readClient(apiPrefix+"/admin/logs/audit").Do(ctx, http.MethodGet, apiPrefix+"/admin/logs/audit", q, nil, &col); err != nil {
+		return providers.RequestLogPage{}, forbidden(err, unscopedNeed)
+	}
+	var page providers.RequestLogPage
+	if col.Page != nil && col.Page.HasMore {
+		page.Next = col.Page.NextCursor
+	}
+	for _, e := range col.Items {
+		r := providers.LoggedRequest{Time: e.Timestamp, UserID: cmp.Or(e.ImpersonatorUserID, e.UserID)}
+		// Waywatch's polling would put the owner of its key over any limit.
+		// Anyone can send its name, but only an administrator gets an answer here.
+		if e.UserAgent == userAgent(p.cfg) && e.StatusCode < 400 && strings.HasPrefix(e.Path, apiPrefix+"/admin/") {
+			r.UserID = ""
+		}
+		page.Requests = append(page.Requests, r)
+	}
+	return page, nil
+}
+
 func activityEntry(e auditEntry) providers.ActivityEntry {
 	request := e.Method + " " + cmp.Or(e.PathPattern, e.Path)
 	out := providers.ActivityEntry{ID: e.ID, Time: e.Timestamp, Severity: "info", Type: e.Action,

@@ -75,6 +75,7 @@ person; they cannot message or stop anything.
 | Concurrent addresses (`concurrent_addresses`) | User, or linked person | A user's simultaneous sessions come from more distinct IP addresses than allowed. **Observation for review only.** VPNs, mobile networks, carrier NAT and travel all produce the same pattern. Addresses are never written to the activity log or to notifications, only their number. | notify only | Recorded plays with addresses |
 | Many network addresses in a period (`distinct_addresses`) | User, or linked person | A user played from more distinct IP addresses within the *window* (5 min to 7 days, default 24 h) than *max addresses* (default 3). Plays still running count too. **Observation for review only**; only the number of addresses is ever recorded. | notify only | Recorded plays with addresses |
 | Unusually many plays (`many_plays`) | User, or linked person | A user started more than *max plays* (default 200) within the *window* (5 min to 7 days, default 24 h), [short attempts](metrics.md#short-attempts) included. See [below](#unusually-many-plays). | notify only | None |
+| Unusually many API requests (`many_requests`) | User | A user made more than *max requests* (default 5000) to a Silo server's API within the *window* (5 min to 24 h, default 60 min). Silo only. See [below](#unusually-many-api-requests). | notify only | None |
 | Many people on one address (`shared_address`) | Address | More than *max people* (default 4) different people played from one IP address within the *look back* (1 to 365 days, default 30). **Observation for review only.** See [below](#shared-addresses). | notify only | None |
 | Playing from a disabled account's address (`disabled_address`) | User | An enabled account, first seen within *only accounts newer than* (default 30 days, 0 for all), played from an IP address that someone else's disabled account used within the *look back* (default 180 days). **Observation for review only.** See [below](#shared-addresses). | notify only | None |
 | Many devices in a period (`distinct_devices`) | User, or linked person | A user played from more distinct devices within the *window* (default 7 days) than *max devices* (default 5). A device is its id, or its name when the server gives no id; plays with neither are not counted. **Observation for review only.** | notify only | Recorded plays |
@@ -104,13 +105,40 @@ this rule counts them.
   based on what a person could watch, not measured from real servers. Both
   leave out music, because short tracks add up quickly.
 - **What is counted.** Plays and play attempts known to Waywatch, read from
-  its history once a minute. Media servers do not report other requests, such
-  as browsing or API calls, so those cannot be counted.
+  its history once a minute. Other requests, such
+  as browsing, are not in it; for Silo servers the next rule counts those.
 - **Very short attempts** can begin and end between two updates of a server.
   Its own history has them: turn on the scheduled history import for the
   server ([imports.md](imports.md)). They then count after the next import, 15
   minutes by default.
 - **Test now** shows the accounts over the limit within the window.
+
+### Unusually many API requests
+
+Finds accounts that call the media server more often than an app does, such as
+a script that copies the catalog without playing anything. It needs no extra
+program, but only works with **Silo**, which logs every API request with the
+account that made it. Plex, Emby and Jellyfin offer no such log.
+
+- **Key.** Silo shows this log only to an unscoped administrator API key. See
+  [Optional Silo administrator credential](installation.md#optional-silo-administrator-credential).
+  Without it the rule matches nothing, and **Test now** says so.
+- **Limit.** The default of 5000 in 60 minutes is a guess, not measured from
+  real servers. Use **Test now** with a low limit to see who makes how many
+  requests on yours, or watch the rule in dry-run mode first.
+- **What is counted.** Every request in Silo's log, successful or not. Silo
+  leaves out artwork, video segments and repeated requests within one play.
+  Requests an administrator makes while acting as another user count for the
+  administrator. Waywatch's own status checks are left out; its few other
+  reads count for the account that owns its key.
+- **Load on Silo.** While a rule needs it, Waywatch reads the new entries once
+  a minute, at most 50 pages of 200 with a short pause between them. On a
+  server with more than 10,000 logged requests a minute some are not counted,
+  and Waywatch writes a warning to its log. Counts are therefore never too high.
+- **After a start.** Waywatch keeps only the number of requests per account and
+  minute, in memory. After a restart it reads the window again from Silo's log,
+  newest first, which can take a few minutes on a busy server.
+- Requests count once they are over, and up to 3 minutes later.
 
 ### Shared addresses
 

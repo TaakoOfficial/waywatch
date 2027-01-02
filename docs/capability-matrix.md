@@ -55,7 +55,7 @@ the server API. **Not yet** = the server offers it, but no Waywatch feature uses
 | Library items ([library.md](library.md)) | Yes (`/Items` per library) | Yes (`/Items` per library) | Yes (section listings; HDR and external ids only when Plex includes them, unverified) | Scope: `admin:monitor:read` (catalog listing; no run time or width) |
 | Scheduled tasks | Yes | Yes | Yes (Butler tasks and running activities; Plex reports no last run; unverified live) | Scope: admin key (probed; unverified live) |
 | History import | Plugin (Playback Reporting; [imports.md](imports.md)) | Plugin (Playback Reporting; [imports.md](imports.md)) | Yes (views only; full history from Tautulli; [imports.md](imports.md)) | Scope (`/admin/playback-history`; [imports.md](imports.md)) |
-| Server activity log | Yes | Yes | No | Scope: unscoped admin key (the audit log; probed; unverified live) |
+| Server activity log | Yes | Yes | No | Scope: unscoped admin key (the audit log; probed; unverified live). Also counts [API requests per account](rules.md#unusually-many-api-requests) |
 
 ## Notes
 

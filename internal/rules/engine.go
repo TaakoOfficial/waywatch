@@ -115,6 +115,10 @@ type Engine struct {
 	attempts   map[int][]Attempts // see World.Attempts
 	attemptsAt time.Time
 
+	requests    requestLogs        // shared with requestLoop
+	requestUses map[int][]Attempts // see World.Requests
+	requestsKey string
+
 	addresses   map[int][]people.AddressUse // see World.Addresses
 	addressesAt time.Time
 
@@ -135,6 +139,7 @@ func New(db *database.DB, hub *events.Hub, live LiveSource, srv ServerSource, n 
 		srv: map[int64]*ServerState{}, transcoded: map[string]Session{}, recent: map[string]Session{}, eps: newTracker(),
 		hosts: map[int64]*HostState{}, probes: map[int64]*ProbeState{}, state: alertstate.New(db, alertstate.Rules)}
 	e.eps.batch = &e.batch
+	e.requests.byServer = map[int64]*requestLog{}
 	empty := []*Rule{}
 	e.rules.Store(&empty)
 	e.settings.Store(&Settings{})
@@ -185,7 +190,7 @@ func (e *Engine) Start(ctx context.Context) error {
 		}
 		return false
 	})
-	e.wg.Add(2)
+	e.wg.Add(3)
 	go func() {
 		defer e.wg.Done()
 		defer sub.Close()
@@ -194,6 +199,10 @@ func (e *Engine) Start(ctx context.Context) error {
 	go func() {
 		defer e.wg.Done()
 		e.worker(ctx)
+	}()
+	go func() {
+		defer e.wg.Done()
+		e.requestLoop(ctx)
 	}()
 	return nil
 }
@@ -489,6 +498,7 @@ func (e *Engine) world(now time.Time) *World {
 	}
 	w := liveWorld(now, snaps, e.srv, tc, e.persons)
 	w.Hosts, w.Probes, w.CDN, w.Attempts, w.Addresses = e.hosts, e.probes, e.cdn, e.attempts, e.addresses
+	w.Requests = e.requestUses
 	return w
 }
 
@@ -505,6 +515,7 @@ func (e *Engine) evaluate(ctx context.Context, now time.Time) {
 	e.refreshCDN(ctx, now)
 	e.refreshAttempts(ctx, now, rules)
 	e.refreshAddresses(ctx, now, rules)
+	e.refreshRequests(ctx, now, rules)
 	w := e.world(now)
 	w.applyDeviceFirstSeen(e.devSeen)
 	w.Recent = e.recentList(now, usesRecent(rules))

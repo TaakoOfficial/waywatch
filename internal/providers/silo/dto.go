@@ -239,8 +239,11 @@ type auditEntry struct {
 	TargetType  string    `json:"target_type"`
 	TargetID    string    `json:"target_id"`
 	UserID      string    `json:"user_id"`
-	ClientIP    string    `json:"client_ip"`
-	Changes     []struct {
+	// ImpersonatorUserID is the administrator who acted as UserID.
+	ImpersonatorUserID string `json:"impersonator_user_id"`
+	UserAgent          string `json:"user_agent"`
+	ClientIP           string `json:"client_ip"`
+	Changes            []struct {
 		Field string `json:"field"` // the values are not read: they can be private
 	} `json:"changes"`
 }
